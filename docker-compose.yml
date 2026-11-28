@@ -112,6 +112,9 @@ services:
       # Solo desarrollo: aplica migraciones y carga datos de prueba al arrancar.
       DatabaseSeed__RunInitializers: "true"
       DatabaseSeed__SeedBenchmark50k: "false"
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en el archivo .env}
 
   postulaciones:
     <<: *service-common
