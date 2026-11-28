@@ -322,6 +322,11 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(120)")
                         .HasColumnName("ubicacion");
 
+                    b.Property<long>("VersionPerfil")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_perfil");
+
                     b.HasKey("UsuarioId");
 
                     b.HasIndex("Curp")

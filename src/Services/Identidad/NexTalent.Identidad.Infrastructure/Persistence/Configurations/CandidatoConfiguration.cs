@@ -40,7 +40,7 @@ public sealed class CandidatoConfiguration : IEntityTypeConfiguration<Candidato>
         b.Property(x => x.CvPerfilUrl).HasColumnName("cv_perfil_url").HasColumnType("nvarchar(500)");
         b.Property(x => x.CompletitudPct).HasColumnName("completitud_pct").HasColumnType("tinyint")
             .HasDefaultValue((byte)0);
-
+        b.Property(x => x.VersionPerfil).HasColumnName("version_perfil").IsConcurrencyToken();
         b.HasIndex(x => x.Curp).IsUnique().HasDatabaseName("UQ_Candidato_Curp").HasFilter("[curp] IS NOT NULL");
 
         b.HasOne(x => x.Usuario)

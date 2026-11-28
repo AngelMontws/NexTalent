@@ -20,10 +20,11 @@ public sealed class Candidato
     public string? ModalidadPreferida { get; set; }
     public string? FotoUrl { get; set; }
     public string? CvPerfilUrl { get; set; }
-    public byte CompletitudPct { get; set; }
 
     public Usuario Usuario { get; set; } = null!;
     public List<CandidatoHabilidad> Habilidades { get; set; } = [];
     public List<ExperienciaLaboral> Experiencias { get; set; } = [];
     public List<FormacionAcademica> Formaciones { get; set; } = [];
+    public byte CompletitudPct { get; set; }
+    public long VersionPerfil { get; set; }
 }
