@@ -49,8 +49,10 @@ export async function pedir<T>(ruta: string, opciones: { metodo?: string; cuerpo
 
   if (!respuesta.ok) {
     // ProblemDetails (title/detail) o la respuesta de Notificaciones ({ exito, mensaje }).
-    const problema = (datos ?? {}) as { title?: string; detail?: string; mensaje?: string; faltantes?: string[] };
-    const mensaje = problema.detail || problema.mensaje || problema.title || MENSAJES[respuesta.status] || `Error ${respuesta.status}`;
+    // ValidationProblemDetails trae los motivos en errors: { campo: [mensajes] }.
+    const problema = (datos ?? {}) as { title?: string; detail?: string; mensaje?: string; faltantes?: string[]; errors?: Record<string, string[]> };
+    const validacion = problema.errors ? Object.values(problema.errors).flat().join(' ') : '';
+    const mensaje = problema.detail || problema.mensaje || validacion || problema.title || MENSAJES[respuesta.status] || `Error ${respuesta.status}`;
     throw new ErrorApi(respuesta.status, mensaje, problema.faltantes ?? []);
   }
   return datos as T;
