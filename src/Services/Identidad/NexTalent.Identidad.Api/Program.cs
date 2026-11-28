@@ -1,7 +1,9 @@
+using NexTalent.Identidad.Infrastructure.Registro;
 using NexTalent.Identidad.Api;
 using NexTalent.Identidad.Api.Middleware;
 using NexTalent.Identidad.Infrastructure;
 using NexTalent.Identidad.Infrastructure.Persistence;
+using NexTalent.Identidad.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +27,9 @@ var conexion = builder.Configuration.GetConnectionString("DefaultConnection");
 if (!string.IsNullOrWhiteSpace(conexion))
 {
     builder.Services.AddIdentidadInfrastructure(conexion);
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddScoped<IServicioPerfil, ServicioPerfil>();
+    builder.Services.AddScoped<ServicioRegistro>();
 
     if (builder.Configuration["RabbitMq:Host"] is { Length: > 0 } rabbit)
     {
