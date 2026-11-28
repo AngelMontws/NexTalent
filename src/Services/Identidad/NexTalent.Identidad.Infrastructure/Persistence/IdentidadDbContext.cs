@@ -23,7 +23,6 @@ public sealed class IdentidadDbContext(DbContextOptions<IdentidadDbContext> opti
     {
         modelBuilder.HasDefaultSchema(Esquema);
 
-        // Transactional Outbox / Inbox de MassTransit (RNF-09).
         modelBuilder.AddInboxStateEntity();
         modelBuilder.AddOutboxMessageEntity();
         modelBuilder.AddOutboxStateEntity();

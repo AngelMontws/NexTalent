@@ -1,3 +1,4 @@
+using NexTalent.Identidad.Api;
 using NexTalent.Identidad.Api.Middleware;
 using NexTalent.Identidad.Infrastructure;
 using NexTalent.Identidad.Infrastructure.Persistence;
@@ -14,6 +15,7 @@ builder.Logging.AddSimpleConsole(opciones =>
 
 builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
+builder.Services.AgregarJwtIdentidad(builder.Configuration);
 builder.Services.AddSwaggerGen(opciones =>
 {
     opciones.SwaggerDoc("v1", new() { Title = "NexTalent - Identidad", Version = "v1" });
@@ -50,6 +52,9 @@ if (app.Environment.IsDevelopment())
             alcance.ServiceProvider.GetRequiredService<IdentidadDbContext>(), default);
     }
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapControllers();
