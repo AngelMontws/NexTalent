@@ -1,0 +1,82 @@
+/**
+ * NexTalent — vacantes
+ * Endpoints de Vacantes (Backend 1) por el gateway: /api/vacantes y /api/habilidades.
+ * Convierte las respuestas del servidor al tipo Vacante que usan las pantallas.
+ */
+import { pedir } from './cliente';
+import type { JornadaVacante, ModalidadVacante, NivelHabilidad, NuevaVacante, Vacante } from '../tipos';
+
+interface HabilidadServidor { id: string; nombre: string; categoria: string; }
+interface TarjetaServidor { id: string; }
+interface BusquedaServidor { pagina: number; tamanoPagina: number; total: number; items: TarjetaServidor[]; }
+interface DetalleServidor {
+  id: string; titulo: string; descripcion: string; actividades: string | null; beneficios: string | null;
+  empresaId: string; nombreEmpresa: string; empresaVerificada: boolean; indiceRespuestaPct: number;
+  salarioMin: number; salarioMax: number; tipoSalario: 'Bruto' | 'Neto'; modalidad: string; jornada: string; ubicacion: string;
+  publicadaEn: string | null; expiraEn: string | null;
+  habilidades: { habilidadId: string; nombre: string; nivel: string; esRequerida: boolean }[];
+}
+
+const MODALIDAD_A_PANTALLA: Record<string, ModalidadVacante> = { Presencial: 'Presencial', Hibrido: 'Híbrido', Remoto: 'Remoto' };
+const MODALIDAD_A_SERVIDOR: Record<ModalidadVacante, string> = { Presencial: 'Presencial', 'Híbrido': 'Hibrido', Remoto: 'Remoto' };
+const NIVEL_A_PANTALLA: Record<string, NivelHabilidad> = { Basico: 'Básico', Intermedio: 'Intermedio', Avanzado: 'Avanzado' };
+const NIVEL_A_SERVIDOR: Record<NivelHabilidad, number> = { 'Básico': 1, Intermedio: 2, Avanzado: 3 };
+
+/** Vacantes guarda las fechas en UTC sin zona; sin la "Z" el navegador las leería como hora local. */
+const comoUtc = (fecha: string | null) => !fecha ? new Date().toISOString() : /[zZ]|[+-]\d\d:\d\d$/.test(fecha) ? fecha : `${fecha}Z`;
+const enLineas = (texto: string | null) => (texto ?? '').split(/\r?\n/).map(linea => linea.trim()).filter(Boolean);
+const iniciales = (nombre: string) => nombre.split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'NT';
+
+/** Nombres del catálogo por identificador; se llena con listarHabilidades. Postulaciones manda solo los GUID. */
+const nombresPorId = new Map<string, string>();
+export const nombreDeHabilidad = (id: string) => nombresPorId.get(id) ?? 'Habilidad';
+
+/** HU-02.01 y HU-03.02: catálogo de habilidades aprobadas. */
+export async function listarHabilidades(): Promise<HabilidadServidor[]> {
+  const lista = await pedir<HabilidadServidor[]>('/api/habilidades', { sinToken: true });
+  lista.forEach(h => nombresPorId.set(h.id, h.nombre));
+  return lista;
+}
+
+function desdeDetalle(d: DetalleServidor): Vacante {
+  return {
+    identificador: d.id, titulo: d.titulo, empresa: d.nombreEmpresa, idEmpresa: d.empresaId,
+    verificada: d.empresaVerificada, inicialesEmpresa: iniciales(d.nombreEmpresa),
+    ubicacion: d.ubicacion, modalidad: MODALIDAD_A_PANTALLA[d.modalidad] ?? 'Presencial',
+    jornada: d.jornada as JornadaVacante, salarioMinimo: d.salarioMin, salarioMaximo: d.salarioMax, tipoSalario: d.tipoSalario,
+    habilidades: d.habilidades.map(h => ({ nombre: h.nombre, nivel: NIVEL_A_PANTALLA[h.nivel] ?? 'Básico' })),
+    descripcion: d.descripcion, responsabilidades: enLineas(d.actividades), prestaciones: enLineas(d.beneficios),
+    indiceRespuesta: Math.round(d.indiceRespuestaPct), fechaCreacion: comoUtc(d.publicadaEn), fechaVencimiento: comoUtc(d.expiraEn),
+    activa: true
+  };
+}
+
+/**
+ * EP-04: vacantes publicadas. La búsqueda no trae habilidades ni textos largos, así que se pide el detalle de cada una.
+ * Los filtros se aplican en pantalla; con el volumen de la demo basta una página de 50.
+ */
+export async function listarVacantes(): Promise<Vacante[]> {
+  const busqueda = await pedir<BusquedaServidor>('/api/vacantes?tamanoPagina=50', { sinToken: true });
+  const detalles = await Promise.all(busqueda.items.map(t =>
+    pedir<DetalleServidor>(`/api/vacantes/${t.id}`, { sinToken: true }).catch(() => null)));
+  return detalles.filter((d): d is DetalleServidor => d !== null).map(desdeDetalle);
+}
+
+/** HU-03.01 y HU-03.02: publica la vacante (RN-02 se valida también en el servidor). */
+export async function publicarVacante(datos: NuevaVacante, idsPorNombre: Map<string, string>): Promise<Vacante> {
+  const habilidades = datos.habilidades.map(h => {
+    const habilidadId = idsPorNombre.get(h.nombre);
+    if (!habilidadId) throw new Error(`La habilidad «${h.nombre}» no está en el catálogo.`);
+    return { habilidadId, nivel: NIVEL_A_SERVIDOR[h.nivel], esRequerida: true };
+  });
+  const creada = await pedir<{ id: string }>('/api/vacantes', {
+    metodo: 'POST',
+    cuerpo: {
+      titulo: datos.titulo, descripcion: datos.descripcion,
+      actividades: datos.responsabilidades.join('\n') || null, beneficios: datos.prestaciones.join('\n') || null,
+      salarioMin: datos.salarioMinimo, salarioMax: datos.salarioMaximo, tipoSalario: datos.tipoSalario,
+      modalidad: MODALIDAD_A_SERVIDOR[datos.modalidad], jornada: datos.jornada, ubicacion: datos.ubicacion, habilidades
+    }
+  });
+  return desdeDetalle(await pedir<DetalleServidor>(`/api/vacantes/${creada.id}`, { sinToken: true }));
+}

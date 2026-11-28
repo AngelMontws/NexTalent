@@ -25,8 +25,6 @@ export const validarEnlaceEmpresa = (texto?: string): string | null => {
 export const diasEnEtapa = (fecha: string) => Math.max(0, Math.floor((Date.now() - new Date(fecha).getTime()) / 86_400_000));
 /** Verifica que la vacante siga activa y no haya caducado. */
 export const estaDisponible = (vacante: Vacante) => vacante.activa && new Date(vacante.fechaVencimiento).getTime() >= Date.now();
-/** Habilidades permitidas en búsquedas y publicaciones. */
-export const CATALOGO_HABILIDADES = ['React', 'TypeScript', 'JavaScript', 'CSS', 'HTML', 'Git', 'Figma', 'SQL', 'Excel', 'Atención al cliente', 'Logística', 'Inventarios', 'Python', 'C#', 'Comunicación', 'Organización', 'Ventas', 'Power BI', 'Inglés'];
 /** Secuencia principal del seguimiento de una postulación. */
 export const ETAPAS_POSTULACION = ['Enviada', 'Vista', 'En revisión', 'Entrevista', 'Oferta / Contratado'] as const;
 /** Incluye también resultados finales de contratación o descarte. */

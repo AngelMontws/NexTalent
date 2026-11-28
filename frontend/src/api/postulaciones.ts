@@ -4,7 +4,7 @@
  * Convierte las respuestas del servidor al tipo Postulacion que usan las pantallas.
  */
 import { pedir } from './cliente';
-import { HABILIDADES_POR_ID } from './catalogoTemporal';
+import { nombreDeHabilidad } from './vacantes';
 import type { EstadoPostulacion, Postulacion } from '../tipos';
 
 /** Estados tal como los manda el servidor. */
@@ -31,7 +31,6 @@ interface CandidatoDeVacante {
   habilidadesCumplidas: string[]; habilidadesFaltantes: string[]; creadaEn: string; etapaActualizadaEn: string;
 }
 
-const nombreHabilidad = (id: string) => HABILIDADES_POR_ID[id] ?? 'Habilidad';
 
 /** Postulación propia con su historial. */
 function desdeDetalle({ resumen, historial }: Detalle, idCandidato: string, nombre: string): Postulacion {
@@ -53,8 +52,8 @@ function desdeCandidato(c: CandidatoDeVacante, idVacante: string): Postulacion {
     identificador: c.postulacionId, folio: c.folio, idVacante, idCandidato: c.candidatoId,
     // TEMPORAL: el nombre y la ubicación vendrán del perfil público de Identidad.
     nombreCandidato: `Candidato ${c.folio}`, ubicacionCandidato: '',
-    habilidadesCandidato: c.habilidadesCumplidas.map(nombreHabilidad),
-    habilidadesFaltantes: c.habilidadesFaltantes.map(nombreHabilidad),
+    habilidadesCandidato: c.habilidadesCumplidas.map(nombreDeHabilidad),
+    habilidadesFaltantes: c.habilidadesFaltantes.map(nombreDeHabilidad),
     estado: A_PANTALLA[c.estado], fechaCreacion: c.creadaEn, fechaActualizacion: c.etapaActualizadaEn,
     historial: [{ estado: A_PANTALLA[c.estado], fecha: c.etapaActualizadaEn }],
     coincidencia: Math.round(c.coincidenciaPct)

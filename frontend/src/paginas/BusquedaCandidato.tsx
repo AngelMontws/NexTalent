@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bell, BriefcaseBusiness, Check, CheckCircle2, Clock3, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { CATALOGO_HABILIDADES, estaDisponible, formatearSalario, validarEnlaceEmpresa } from '../datos';
+import { estaDisponible, formatearSalario, validarEnlaceEmpresa } from '../datos';
 import { usarAplicacion } from '../contexto/ContextoAplicacion';
 import type { Vacante, ModalidadVacante, JornadaVacante } from '../tipos';
 import { AvatarIniciales, TarjetaVacante, TituloPantalla, EmpresaVerificada } from '../componentes/ComponentesUI';
@@ -32,7 +32,9 @@ const cumpleFiltros = (vacante: Vacante, filtros: FiltrosBusqueda, termino: stri
 const ControlesFiltros = ({ valor: valor, establecerValor: establecerValor, vacantes: vacantes, termino: termino }: { valor: FiltrosBusqueda; establecerValor: (valor: FiltrosBusqueda) => void; vacantes: Vacante[]; termino: string; }) => {
   /** Ejecuta la operación cantidad dentro del frontend. */
   const cantidad = (campo: Exclude<keyof FiltrosBusqueda, 'habilidades'>, choice: string | number) => vacantes.filter(elemento => cumpleFiltros(elemento, { ...valor, [campo]: choice }, termino)).length;
-  const ubicaciones = ['Ciudad de México', 'Estado de México', 'Monterrey', 'Guadalajara', 'Puebla'];
+  const { catalogoHabilidades: catalogoHabilidades } = usarAplicacion();
+  // Las ubicaciones salen de las vacantes publicadas, escritas tal como las guarda el servidor.
+  const ubicaciones = [...new Set(vacantes.map(elemento => elemento.ubicacion))].sort((a, b) => a.localeCompare(b, 'es'));
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   return <div className="space-y-5">
     <div><label className="etiqueta-campo" htmlFor="filter-city">Ubicación</label><select id="filter-city" className="campo" value={valor.ubicacion} onChange={evento => establecerValor({ ...valor, ubicacion: evento.target.value })}><option value="">Todas las ubicaciones</option>{ubicaciones.map(elemento => <option key={elemento} value={elemento}>{elemento} ({cantidad('ubicacion', elemento)})</option>)}</select></div>
@@ -41,7 +43,7 @@ const ControlesFiltros = ({ valor: valor, establecerValor: establecerValor, vaca
     <fieldset className="min-w-0"><legend className="etiqueta-campo">Habilidades</legend>
       <p className="mb-2 text-xs leading-5 text-slate-500">Selecciona varias; la vacante debe incluir todas las elegidas.</p>
       <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700" aria-label="Filtrar por varias habilidades">
-        {CATALOGO_HABILIDADES.map(nombre => <label key={nombre} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[#CD9901]" checked={valor.habilidades.includes(nombre)} onChange={evento => establecerValor({ ...valor, habilidades: evento.target.checked ? [...valor.habilidades, nombre] : valor.habilidades.filter(habilidad => habilidad !== nombre) })} /><span className="min-w-0 text-sm">{nombre}</span></label>)}
+        {catalogoHabilidades.map(nombre => <label key={nombre} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[#CD9901]" checked={valor.habilidades.includes(nombre)} onChange={evento => establecerValor({ ...valor, habilidades: evento.target.checked ? [...valor.habilidades, nombre] : valor.habilidades.filter(habilidad => habilidad !== nombre) })} /><span className="min-w-0 text-sm">{nombre}</span></label>)}
       </div>
       {valor.habilidades.length > 0 && <p className="mt-2 text-xs font-medium">{valor.habilidades.length} habilidad(es) seleccionada(s)</p>}
     </fieldset>
