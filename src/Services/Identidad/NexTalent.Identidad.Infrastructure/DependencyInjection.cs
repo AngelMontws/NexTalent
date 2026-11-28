@@ -1,8 +1,11 @@
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NexTalent.Identidad.Application;
+using NexTalent.Identidad.Application.Auth;
+using NexTalent.Identidad.Infrastructure.Auth;
 using NexTalent.Identidad.Infrastructure.Persistence;
 
 namespace NexTalent.Identidad.Infrastructure;
@@ -15,6 +18,14 @@ public static class DependencyInjection
         services.AddDbContext<IdentidadDbContext>(o => UsarSqlServer(o, connectionString));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IServicioPerfil, ServicioPerfil>();
+
+        // Login (#63). Se habia perdido al resolver el conflicto de #68.
+        services.AddScoped<IUsuariosAutenticacion, UsuariosAutenticacionRepositorio>();
+        services.AddSingleton<IVerificadorContrasena, VerificadorContrasenaPbkdf2>();
+        services.AddSingleton<IEmisorToken>(sp => new EmisorTokenJwt(
+            sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped<ServicioLogin>();
         return services;
     }
 
