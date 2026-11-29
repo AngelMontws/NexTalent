@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using NexTalent.Identidad.Application;
 using NexTalent.Identidad.Application.Auth;
 using NexTalent.Identidad.Infrastructure.Auth;
+using NexTalent.Identidad.Infrastructure.Mensajeria;
 using NexTalent.Identidad.Infrastructure.Persistence;
 
 namespace NexTalent.Identidad.Infrastructure;
@@ -40,6 +41,14 @@ public static class DependencyInjection
                 o.UseSqlServer();
                 o.UseBusOutbox();
             });
+
+            x.AddConfigureEndpointsCallback((contexto, _, endpoint) =>
+            {
+                endpoint.UseMessageRetry(r => r.Intervals(100, 500, 1000, 5000));
+                endpoint.UseEntityFrameworkOutbox<IdentidadDbContext>(contexto);
+            });
+
+            x.AddConsumer<ConsentimientoWhatsappCambiadoConsumidor>();
 
             x.UsingRabbitMq((contexto, rabbit) =>
             {
