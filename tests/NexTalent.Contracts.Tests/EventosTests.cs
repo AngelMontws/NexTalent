@@ -16,6 +16,7 @@ public class EventosTests
             TiposSalario.Neto, Fecha, Fecha.AddDays(30), [], 4),
         new VacanteCerrada(Id(), Fecha, Id(), Id(), "Puesto", CausasCierre.Caducidad, Fecha, 5),
         new PostulacionCreada(Id(), Fecha, Id(), "F-1", Id(), Id(), Id(), "Diseño", "Empresa", Fecha),
+        new VacantePorVencer(Id(), Fecha, Id(), Id(), Id(), "Puesto", Fecha.AddDays(3)),
         new EstatusCambiado(Id(), Fecha, Id(), "F-1", Id(), Id(), Id(), "Diseño", "Empresa",
             Estados.Enviada, Estados.Vista, CausasCambio.PerfilAbierto, Fecha, 2),
         new IndiceRespuestaActualizado(Id(), Fecha, Id(), 66.67m, 3, 2)

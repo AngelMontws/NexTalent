@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
 using NexTalent.Vacantes.Infrastructure.Mensajeria;
 using NexTalent.Vacantes.Infrastructure.Persistence;
+using NexTalent.Vacantes.Infrastructure.Tareas;
 
 namespace NexTalent.Vacantes.Infrastructure;
 
@@ -16,6 +17,7 @@ public static class DependencyInjection
 
         services.AddDbContext<VacantesDbContext>(o => UsarSqlServer(o, connectionString));
         services.AddScoped(_ => new BuscadorVacantesDapper(connectionString));
+        services.AddScoped<TrabajoCaducidadVacantes>();
         services.AddSingleton(TimeProvider.System);
         return services;
     }

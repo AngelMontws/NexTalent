@@ -1,9 +1,12 @@
 using System.Text;
+using Hangfire;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using NexTalent.Vacantes.Api.Middleware;
 using NexTalent.Vacantes.Infrastructure;
 using NexTalent.Vacantes.Infrastructure.Persistence;
+using NexTalent.Vacantes.Infrastructure.Tareas;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +58,21 @@ if (!string.IsNullOrWhiteSpace(conexion))
 {
     builder.Services.AddVacantesInfrastructure(conexion);
 
+    builder.Services.AddHangfire(cfg => cfg
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseSqlServerStorage(conexion, new SqlServerStorageOptions
+        {
+            SchemaName = "HangFire",
+            PrepareSchemaIfNecessary = true
+        }));
+    builder.Services.AddHangfireServer(o =>
+    {
+        o.ServerName = "vacantes";
+        o.Queues = ["vacantes"];
+    });
+
     if (builder.Configuration["RabbitMq:Host"] is { Length: > 0 } rabbit)
     {
         builder.Services.AgregarMensajeria(
@@ -83,6 +101,17 @@ if (app.Environment.IsDevelopment())
             seed50k,
             default);
     }
+}
+
+if (!string.IsNullOrWhiteSpace(conexion))
+{
+    using var alcanceHangfire = app.Services.CreateScope();
+    var recurrentes = alcanceHangfire.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+    recurrentes.AddOrUpdate<TrabajoCaducidadVacantes>(
+        "vacantes-caducidad-diaria",
+        "vacantes",
+        t => t.EjecutarAsync(CancellationToken.None),
+        Cron.Daily(6, 0));
 }
 
 app.UseAuthentication();
