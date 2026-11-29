@@ -6,12 +6,9 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, MessageCircle, Send, ShieldCheck } from 'lucide-react';
 import { mensajeDeError } from '../api/cliente';
-import { cambiarFrecuencia, enviarAlertaSimulada, estadoVinculacion, mensajesSimulador, solicitarCodigo, tocarBotonSimulado, verificarCodigo, type FrecuenciaAlertas, type MensajeSimulado } from '../api/whatsapp';
+import { SIMULADOR, cambiarFrecuencia, enviarAlertaSimulada, estadoVinculacion, mensajesSimulador, solicitarCodigo, tocarBotonSimulado, verificarCodigo, type FrecuenciaAlertas, type MensajeSimulado } from '../api/whatsapp';
 import type { RolUsuario } from '../tipos';
 
-/** El simulador de WhatsApp solo existe con ASPNETCORE_ENVIRONMENT=Development. En `vite dev` siempre se muestra;
- * en la imagen de Docker se activa con VITE_SIMULADOR_WHATSAPP=true (el compose lo hace, igual que el backend). */
-const SIMULADOR = import.meta.env.DEV || import.meta.env.VITE_SIMULADOR_WHATSAPP === 'true';
 
 type Paso = 'numero' | 'codigo' | 'vinculado';
 

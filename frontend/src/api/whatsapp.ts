@@ -4,6 +4,10 @@
  */
 import { pedir } from './cliente';
 
+/** El simulador (WhatsApp y correo) solo existe con ASPNETCORE_ENVIRONMENT=Development. En `vite dev` siempre se muestra;
+ * en la imagen de Docker se activa con VITE_SIMULADOR_WHATSAPP=true (el compose lo hace, igual que el backend). */
+export const SIMULADOR = import.meta.env.DEV || import.meta.env.VITE_SIMULADOR_WHATSAPP === 'true';
+
 interface Respuesta { exito: boolean; mensaje: string; }
 export interface MensajeSimulado { id: string; telefono: string; plantilla: string; texto: string; }
 
@@ -29,3 +33,7 @@ export const verificarCodigo = (codigo: string) =>
 
 /** SOLO DESARROLLO: lo que el simulador "envió" a tus números (para leer el código en la demo). */
 export const mensajesSimulador = () => pedir<MensajeSimulado[]>('/whatsapp/simulador');
+
+/** SOLO DESARROLLO: correos simulados que recibió quien inició sesión (p. ej. el enlace de verificación). */
+export interface CorreoSimulado { id: string; asunto: string; texto: string; enviadoEn: string; }
+export const correosSimulados = () => pedir<CorreoSimulado[]>('/whatsapp/simulador/correos');

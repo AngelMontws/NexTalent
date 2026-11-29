@@ -4,7 +4,7 @@
  */
 import { ErrorApi, pedir } from './cliente';
 import { guardarSesion, type Sesion } from './sesion';
-import { iniciarSesion } from './autenticacion';
+import { AVISO_VERIFICACION, iniciarSesion } from './autenticacion';
 
 export type EstadoEmpresa = 'Pendiente' | 'Aprobada' | 'Rechazada';
 
@@ -38,8 +38,8 @@ export async function registrarEmpresa(datos: DatosRegistroEmpresa): Promise<{ s
   return {
     sesion,
     aviso: respuesta.nueva
-      ? `Registramos «${respuesta.nombre}». Un administrador la revisará; mientras tanto puedes preparar vacantes, pero no publicarlas.`
-      : `Te uniste a «${respuesta.nombre}». Quedas pendiente de aprobación antes de poder publicar.`
+      ? `Registramos «${respuesta.nombre}». Un administrador la revisará; mientras tanto puedes preparar vacantes, pero no publicarlas. ${AVISO_VERIFICACION}`
+      : `Te uniste a «${respuesta.nombre}». Un reclutador ya aprobado de tu empresa debe aceptarte (desde su «Mi cuenta») antes de que puedas publicar. ${AVISO_VERIFICACION}`
   };
 }
 
@@ -51,3 +51,9 @@ export const listarEmpresas = (estado: EstadoEmpresa | '') =>
 
 export const decidirEmpresa = (id: string, aprobar: boolean, motivo: string) =>
   pedir<void>(`/api/empresas/${id}/${aprobar ? 'aprobar' : 'rechazar'}`, { metodo: 'POST', cuerpo: { motivo } });
+
+/** HU-01.02 c2: reclutadores de mi empresa (solo si yo ya estoy aprobado). */
+export interface ReclutadorDeEmpresa { usuarioId: string; nombreContacto: string; email: string; aprobadoEmpresa: boolean; }
+export const reclutadoresDeMiEmpresa = () => pedir<ReclutadorDeEmpresa[]>('/api/empresas/mia/reclutadores');
+export const aprobarReclutador = (usuarioId: string) =>
+  pedir<unknown>(`/api/empresas/mia/reclutadores/${usuarioId}/aprobar`, { metodo: 'POST' });

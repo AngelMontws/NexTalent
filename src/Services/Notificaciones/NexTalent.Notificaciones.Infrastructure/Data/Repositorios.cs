@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -360,12 +361,25 @@ public sealed class ClientePostulacionesInterno(HttpClient http) : IPostulacione
 /// <summary>
 /// Despacho de correo en desarrollo/prototipo sin registrar datos sensibles ni cuerpo personal en logs.
 /// </summary>
-public sealed class SimuladorCorreo(ILogger<SimuladorCorreo> log) : ICorreo
+public sealed class SimuladorCorreo(ILogger<SimuladorCorreo> log, TimeProvider reloj) : ICorreo
 {
+    private const int Maximo = 200;
+    private readonly ConcurrentQueue<CorreoSimulado> _enviados = new();
+
+    /// <summary>
+    /// Bandeja en memoria (se pierde al reiniciar). Solo la expone GET /whatsapp/simulador/correos en Development,
+    /// para que en la demo se pueda abrir, por ejemplo, el enlace de verificación de correo.
+    /// </summary>
+    public IEnumerable<CorreoSimulado> Enviados => _enviados;
+
     public Task<ResultadoEnvio> EnviarAsync(string email, string asunto, string texto, CancellationToken ct)
     {
         var id = $"mail.{Guid.NewGuid():N}";
+        _enviados.Enqueue(new CorreoSimulado(id, email, asunto, texto, reloj.GetUtcNow()));
+        while (_enviados.Count > Maximo && _enviados.TryDequeue(out _)) { }
         log.LogInformation("Correo simulado despachado con id {IdExterno} y asunto '{Asunto}'.", id, asunto);
         return Task.FromResult(ResultadoEnvio.Ok(id));
     }
 }
+
+public sealed record CorreoSimulado(string Id, string Para, string Asunto, string Texto, DateTimeOffset EnviadoEn);

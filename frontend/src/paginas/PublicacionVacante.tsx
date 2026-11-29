@@ -18,7 +18,7 @@ const CLAVE_BORRADOR = 'nextalent_publish_draft';
 const obtenerBorrador = (): NuevaVacante => { try { const val = localStorage.getItem(CLAVE_BORRADOR); if (val) return { ...empty, ...JSON.parse(val) as NuevaVacante }; } catch { /* ignore */ } return empty; };
 /** Edita los datos de la vacante, guarda borradores y valida su publicación. */
 export default function PublicacionVacante({ alVerTablero: alVerTablero }: { alVerTablero: () => void; }) {
-  const { vacantes: vacantes, catalogoHabilidades: catalogoHabilidades, idEmpresaActual: idEmpresaActual, empresaReclutador: empresaReclutador, publicar: publicar, notificar: notificar, preferenciasReclutador: preferenciasReclutador } = usarAplicacion();
+  const { vacantes: vacantes, catalogoHabilidades: catalogoHabilidades, idEmpresaActual: idEmpresaActual, empresaReclutador: empresaReclutador, publicar: publicar, notificar: notificar, preferenciasReclutador: preferenciasReclutador, sesion } = usarAplicacion();
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [formulario, establecerFormulario] = useState<NuevaVacante>(obtenerBorrador);
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
@@ -39,7 +39,9 @@ export default function PublicacionVacante({ alVerTablero: alVerTablero }: { alV
   const motivoBloqueo = !empresaReclutador ? null
     : empresaReclutador.estado === 'Rechazada' ? `Tu empresa no fue aprobada${empresaReclutador.motivo ? `: ${empresaReclutador.motivo}` : '.'} Escribe a soporte para revisarlo.`
       : empresaReclutador.estado !== 'Aprobada' ? 'Tu empresa está en revisión por un administrador. Podrás publicar en cuanto la verifique.'
-        : !empresaReclutador.reclutadorAprobado ? 'Tu cuenta está pendiente de aprobación dentro de tu empresa.' : null;
+        : !empresaReclutador.reclutadorAprobado ? 'Tu cuenta está pendiente: un reclutador ya aprobado de tu empresa debe aceptarte desde su «Mi cuenta».'
+          // Vacantes revisa el claim del token, que solo se actualiza al volver a iniciar sesión.
+          : sesion && !sesion.reclutadorAprobado ? 'Ya te aprobaron en tu empresa. Cierra sesión y vuelve a entrar para poder publicar.' : null;
   const activas = useMemo(() => propias.filter(estaDisponible), [propias]);
   /** Actualiza el dato elegido del formulario en memoria. */
   const actualizar = (partial: Partial<NuevaVacante>) => establecerFormulario(elemento => ({ ...elemento, ...partial }));

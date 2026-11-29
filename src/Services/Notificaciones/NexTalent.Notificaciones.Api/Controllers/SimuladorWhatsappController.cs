@@ -98,4 +98,29 @@ public sealed class SimuladorWhatsappController(IServiceProvider servicios, IHos
             LectorWebhook.Leer(SimuladorWhatsapp.WebhookBoton(telefono.TrimStart('+'), solicitud.IdAlerta, solicitud.Boton)), ct);
         return Ok();
     }
+
+    /// <summary>
+    /// SOLO DESARROLLO: correos simulados que recibió la persona que inició sesión (por ejemplo, el enlace de
+    /// verificación de HU-01.01 c3). Vive en /whatsapp/simulador porque es la única ruta de simulador del gateway.
+    /// </summary>
+    [HttpGet("correos")]
+    public IActionResult Correos()
+    {
+        if (!ambiente.IsDevelopment() || servicios.GetService<SimuladorCorreo>() is not { } simulador)
+        {
+            return NotFound();
+        }
+
+        var email = User.FindFirstValue("email") ?? User.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized();
+        }
+
+        return Ok(simulador.Enviados
+            .Where(c => string.Equals(c.Para, email, StringComparison.OrdinalIgnoreCase))
+            .Reverse()
+            .Take(Maximo)
+            .Select(c => new { c.Id, c.Asunto, c.Texto, c.EnviadoEn }));
+    }
 }

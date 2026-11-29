@@ -35,7 +35,8 @@ public static class DependencyInjection
         // Simulador de WhatsApp y correo como respaldo local seguro mientras no haya credenciales productivas.
         servicios.AddSingleton<SimuladorWhatsapp>();
         servicios.AddSingleton<IWhatsapp>(sp => sp.GetRequiredService<SimuladorWhatsapp>());
-        servicios.AddSingleton<ICorreo, SimuladorCorreo>();
+        servicios.AddSingleton<SimuladorCorreo>();
+        servicios.AddSingleton<ICorreo>(sp => sp.GetRequiredService<SimuladorCorreo>());
 
         var urlPostulaciones = configuracion["Servicios:PostulacionesUrl"] ?? "http://postulaciones:5003";
         var claveInterna = configuracion["Interno:ApiKey"] ?? "";
@@ -172,6 +173,7 @@ public static class DependencyInjection
         x.AddConsumer<EmpresaVerificadaNotificacionesConsumidor>();
         x.AddConsumer<CuentaBloqueadaConsumidor>();
         x.AddConsumer<VacantePorVencerConsumidor>();
+        x.AddConsumer<VerificacionCorreoConsumidor>();
     }
 
     public static void Configurar(DbContextOptionsBuilder opciones, string conexion) =>
