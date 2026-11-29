@@ -69,8 +69,33 @@ export async function registrarCandidato(datos: DatosRegistro): Promise<{ sesion
       curp: datos.curp, calle: datos.calle, numeroExterior: datos.numeroExterior, colonia: datos.colonia,
       municipio: datos.municipio, entidadFederativa: datos.entidadFederativa, codigoPostal: datos.codigoPostal
     }, new Map());
-    return { sesion, aviso: 'Cuenta creada. Agrega al menos 3 habilidades y vincula tu WhatsApp en «Mi cuenta» para postularte.' };
+    return { sesion, aviso: `Cuenta creada. ${AVISO_VERIFICACION} Agrega al menos 3 habilidades y vincula tu WhatsApp en «Mi cuenta» para postularte.` };
   } catch (error) {
     return { sesion, aviso: `Tu cuenta se creó, pero no pudimos guardar tus datos: ${mensajeDeError(error)} Corrígelos en «Mi cuenta».` };
   }
 }
+
+/** HU-01.01 c3: resultado de abrir el enlace del correo. */
+export type ResultadoVerificacion = 'verificado' | 'usado' | 'expirado' | 'invalido';
+
+/** GET /api/auth/verificar?token=: 200 verificado, 409 ya usado, 410 expirado (24 h), 400 inválido. */
+export async function verificarCorreo(token: string): Promise<ResultadoVerificacion> {
+  try {
+    await pedir<unknown>(`/api/auth/verificar?token=${encodeURIComponent(token)}`, { sinToken: true });
+    return 'verificado';
+  } catch (error) {
+    if (error instanceof ErrorApi) {
+      if (error.estado === 409) return 'usado';
+      if (error.estado === 410) return 'expirado';
+      if (error.estado === 400) return 'invalido';
+    }
+    throw error;
+  }
+}
+
+/** Pide un enlace nuevo. La respuesta es neutra: no revela si la cuenta existe. */
+export const reenviarVerificacion = (email: string) =>
+  pedir<unknown>('/api/auth/verificar/reenviar', { metodo: 'POST', cuerpo: { email }, sinToken: true });
+
+/** Se agrega al aviso de bienvenida después de registrarse. */
+export const AVISO_VERIFICACION = 'Te enviamos un enlace a tu correo para confirmarlo; vence en 24 horas.';

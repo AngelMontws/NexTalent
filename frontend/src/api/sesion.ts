@@ -14,6 +14,8 @@ export interface Sesion {
   correo: string;
   /** Fecha de vencimiento en milisegundos. */
   expira: number;
+  /** Claim reclutador_aprobado (HU-01.02 c2). Vacantes lo exige al publicar; cambia solo al volver a iniciar sesión. */
+  reclutadorAprobado: boolean;
 }
 
 const CLAVE_TOKEN = 'nextalent-token';
@@ -41,7 +43,8 @@ export function crearSesion(token: string, correo = ''): Sesion | null {
   return {
     token, idUsuario: datos.sub, rol, expira,
     idEmpresa: typeof datos.empresa_id === 'string' ? datos.empresa_id : null,
-    correo: typeof datos.email === 'string' ? datos.email : correo
+    correo: typeof datos.email === 'string' ? datos.email : correo,
+    reclutadorAprobado: String(datos.reclutador_aprobado ?? '').toLowerCase() === 'true'
   };
 }
 

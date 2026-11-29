@@ -9,6 +9,8 @@ import { mensajeDeError } from '../api/cliente';
 import * as apiVacantes from '../api/vacantes';
 import { usarAplicacion } from '../contexto/ContextoAplicacion';
 import VinculacionWhatsapp from '../componentes/VinculacionWhatsapp';
+import ReclutadoresEmpresa from '../componentes/ReclutadoresEmpresa';
+import CorreosSimulados from '../componentes/CorreosSimulados';
 import SeccionCv from '../componentes/SeccionCv';
 import { validarEnlaceEmpresa } from '../datos';
 import type { Habilidad, NivelHabilidad, RolUsuario, PerfilUsuario, PreferenciasReclutador } from '../tipos';
@@ -125,6 +127,8 @@ evento.preventDefault(); establecerError('');
         alVincular={celular => rol === 'candidato'
           ? actualizarPerfil({ aceptaWhatsapp: true })
           : actualizarPreferenciasReclutador({ aceptaWhatsapp: true, celular })} />
+      {rol === 'reclutador' && <ReclutadoresEmpresa />}
+      <CorreosSimulados />
       <div className="flex flex-wrap items-start justify-between gap-4"><div className="flex max-w-lg items-start gap-2 text-xs leading-5 text-slate-500 dark:text-slate-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> La CURP y tu domicilio solo los ves tú: los reclutadores no tienen acceso. La foto se guarda solo en este navegador.</div><div>{error && <p role="alert" className="mb-2 max-w-xs text-xs text-red-600">{error}</p>}<button type="submit" className="boton-principal w-full sm:w-auto"><Save size={17} /> Guardar cambios</button></div></div>
     </form>
   </div>;

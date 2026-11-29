@@ -15,6 +15,7 @@ import ModeracionHabilidades from './paginas/ModeracionHabilidades';
 import VerificacionEmpresas from './paginas/VerificacionEmpresas';
 import { usarAplicacion } from './contexto/ContextoAplicacion';
 import PantallaAutenticacion from './componentes/PantallaAutenticacion';
+import VerificacionCorreo from './paginas/VerificacionCorreo';
 import type { Sesion } from './api/sesion';
 import type { RolUsuario } from './tipos';
 
@@ -57,6 +58,8 @@ export default function Aplicacion() {
   const cerrarSesion = () => { salir(); establecerMenuMovil(false); };
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [oscuro, establecerOscuro] = useState(leerModoOscuro);
+  // HU-01.01 c3: el enlace del correo abre /verificar-correo?token=... (con o sin sesión).
+  const [verificandoCorreo, establecerVerificandoCorreo] = useState(() => window.location.pathname === '/verificar-correo');
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [menuMovil, establecerMenuMovil] = useState(false);
   // Barra lateral acoplable (escritorio): completa o solo iconos.
@@ -70,6 +73,7 @@ export default function Aplicacion() {
   const irAlInicio = () => navegar(INICIO_POR_ROL[rol]);
   const sinLeer = rol === 'candidato' ? postulaciones.filter(elemento => elemento.idCandidato === idCandidatoActual && elemento.estado === 'En revisión').length : notificacionesReclutador.filter(elemento => !elemento.leida).length;
   const navegacionActual = MENUS_POR_ROL[rol];
+  if (verificandoCorreo) return <VerificacionCorreo alContinuar={() => { window.history.replaceState(null, '', '/'); establecerVerificandoCorreo(false); }} />;
   if (!sesion) return <PantallaAutenticacion alAcceder={iniciarSesion} oscuro={oscuro} alCambiarModoOscuro={() => establecerOscuro(valor => !valor)} />;
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   const contador = (destino: Pagina) => destino === 'postulaciones' ? postulaciones.filter(elemento => elemento.idCandidato === idCandidatoActual).length

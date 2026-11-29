@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -232,6 +233,29 @@ public sealed class PersistenciaNotificacionesTests : IAsyncLifetime
         Assert.Equal(evento.ExpiraEn, web.CambiadoEn);
         Assert.Single(filas, x => x.Canal == Canal.Email && x.EstadoEnvio == EstadoEnvio.Enviada);
         Assert.Single(_relojYCanales.Correos, c => c.Destino == "reclutador1@empresa1.mx");
+    }
+
+    [Fact]
+    public async Task VerificacionCorreo_EnviaUnSoloCorreoAunqueSeReentregue()
+    {
+        var evento = new VerificacionCorreoSolicitada(
+            Guid.NewGuid(), _relojYCanales.Ahora, Guid.NewGuid(), "nuevo@ejemplo.com", "token-de-prueba",
+            _relojYCanales.Ahora.AddHours(24));
+        var configuracion = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Frontend:BaseUrl"] = "http://localhost:5173" })
+            .Build();
+
+        for (var vez = 0; vez < 2; vez++)
+        {
+            await using var db = Nuevo();
+            await new VerificacionCorreoConsumidor(db, _relojYCanales, _relojYCanales, configuracion).ProcesarAsync(evento, Ct);
+        }
+
+        await using var lectura = Nuevo();
+        var fila = Assert.Single(await lectura.Notificaciones.Where(x => x.EventoId == evento.EventoId).ToListAsync(Ct));
+        Assert.Equal(VerificacionCorreoConsumidor.Plantilla, fila.Plantilla);
+        var correo = Assert.Single(_relojYCanales.Correos, c => c.Destino == "nuevo@ejemplo.com");
+        Assert.Contains("/verificar-correo?token=token-de-prueba", correo.Texto);
     }
 
     private NotificacionesDbContext Nuevo()
