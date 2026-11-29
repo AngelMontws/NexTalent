@@ -34,6 +34,10 @@ internal sealed class Memoria : TimeProvider, IPostulacionRepositorio, IReplicas
     public Task<IReadOnlyList<Postulacion>> ListarPorVacanteAsync(Guid vacanteId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Postulacion>>(Postulaciones.FindAll(p => p.VacanteId == vacanteId));
 
+    public Task<IReadOnlyList<Postulacion>> ListarPorEmpresaAsync(Guid empresaId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Postulacion>>(Postulaciones.FindAll(
+            p => Vacantes.TryGetValue(p.VacanteId, out var v) && v.EmpresaId == empresaId));
+
     public void Agregar(Postulacion postulacion) => Postulaciones.Add(postulacion);
 
     public Task<VacanteLocal?> ObtenerVacanteAsync(Guid vacanteId, CancellationToken ct) =>

@@ -46,7 +46,7 @@ function desdeDetalle(d: DetalleServidor): Vacante {
     verificada: d.empresaVerificada, inicialesEmpresa: iniciales(d.nombreEmpresa),
     ubicacion: d.ubicacion, modalidad: MODALIDAD_A_PANTALLA[d.modalidad] ?? 'Presencial',
     jornada: d.jornada as JornadaVacante, salarioMinimo: d.salarioMin, salarioMaximo: d.salarioMax, tipoSalario: d.tipoSalario,
-    habilidades: d.habilidades.map(h => ({ nombre: h.nombre, nivel: NIVEL_A_PANTALLA[h.nivel] ?? 'Básico' })),
+    habilidades: d.habilidades.map(h => ({ nombre: h.nombre, nivel: NIVEL_A_PANTALLA[h.nivel] ?? 'Básico', deseable: !h.esRequerida })),
     descripcion: d.descripcion, responsabilidades: enLineas(d.actividades), prestaciones: enLineas(d.beneficios),
     indiceRespuesta: Math.round(d.indiceRespuestaPct), fechaCreacion: comoUtc(d.publicadaEn), fechaVencimiento: comoUtc(d.expiraEn),
     activa: true
@@ -69,7 +69,7 @@ export async function publicarVacante(datos: NuevaVacante, idsPorNombre: Map<str
   const habilidades = datos.habilidades.map(h => {
     const habilidadId = idsPorNombre.get(h.nombre);
     if (!habilidadId) throw new Error(`La habilidad «${h.nombre}» no está en el catálogo.`);
-    return { habilidadId, nivel: NIVEL_A_SERVIDOR[h.nivel], esRequerida: true };
+    return { habilidadId, nivel: NIVEL_A_SERVIDOR[h.nivel], esRequerida: !h.deseable };
   });
   const creada = await pedir<{ id: string }>('/api/vacantes', {
     metodo: 'POST',

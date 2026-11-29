@@ -46,8 +46,13 @@ export default function Aplicacion() {
   const rol: RolUsuario = sesion?.rol ?? 'candidato';
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [pagina, establecerPagina] = useState<Pagina>(INICIO_POR_ROL[rol]);
+  // HU-05.03 c4: el aviso de «No seleccionado» enlaza a /vacantes?similar=<id>; se conserva hasta iniciar sesión.
+  const [similarA, establecerSimilarA] = useState<string | null>(() => new URLSearchParams(window.location.search).get('similar'));
+  useEffect(() => { if (similarA && window.location.pathname !== '/') window.history.replaceState(null, '', '/'); }, [similarA]);
   /** Guarda la sesión y abre la primera pantalla del rol. */
   const iniciarSesion = (nueva: Sesion) => { entrar(nueva); establecerPagina(INICIO_POR_ROL[nueva.rol]); };
+  // Abre la búsqueda en modo similares (desde el enlace del aviso o al fallar una postulación por vacante cerrada).
+  const verSimilares = (idVacante: string) => { establecerSimilarA(idVacante); navegar('buscar'); };
   /** Cierra la sesión y borra el token de esta pestaña. */
   const cerrarSesion = () => { salir(); establecerMenuMovil(false); };
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
@@ -82,7 +87,7 @@ export default function Aplicacion() {
     </header>
     {menuMovil && <div className="fixed inset-x-3 top-[76px] z-40 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900 lg:hidden"><button type="button" className="boton-discreto w-full text-xs" onClick={cerrarSesion}><LogOut size={14} /> Cerrar sesión</button></div>}
     <main className="mx-auto max-w-[1640px] min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-7 lg:pb-12 lg:pt-8 xl:px-9" id="main">
-      {pagina === 'buscar' && <BusquedaCandidato alVerPostulaciones={() => navegar('postulaciones')} />}
+      {pagina === 'buscar' && <BusquedaCandidato alVerPostulaciones={() => navegar('postulaciones')} similarA={rol === 'candidato' ? similarA : null} alVerSimilares={verSimilares} alQuitarSimilares={() => establecerSimilarA(null)} />}
       {pagina === 'postulaciones' && <PostulacionesCandidato alBuscar={() => navegar('buscar')} />}
       {pagina === 'publicar' && <PublicacionVacante alVerTablero={() => navegar('kanban')} />}
       {pagina === 'kanban' && <TableroReclutador alPublicar={() => navegar('publicar')} />}

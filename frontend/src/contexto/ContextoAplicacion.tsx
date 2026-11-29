@@ -39,7 +39,8 @@ interface EstadoAplicacion {
   idEmpresaActual: string | null;
   /** HU-01.02: estado de verificación de la empresa del reclutador (null mientras carga o si no es reclutador). */
   empresaReclutador: apiEmpresas.MiEmpresa | null;
-  postular: (idVacante: string) => Promise<string | null>;
+  /** alCerrada: la vacante cerró mientras la veía (HU-05.01 c3: se le sugieren similares). */
+  postular: (idVacante: string, alCerrada?: () => void) => Promise<string | null>;
   /** Devuelve true si la vacante quedó publicada. */
   publicar: (datos: NuevaVacante) => Promise<boolean>;
   moverPostulaciones: (idsPostulaciones: string[], estado: EstadoPostulacion, motivo?: string, mensajeCandidato?: string) => Promise<void>;
@@ -152,7 +153,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
     }
     return Promise.all(lista.map(async p => {
       const datos = await cache.get(p.idCandidato);
-      return datos ? { ...p, nombreCandidato: apiPerfil.nombreCompleto(datos), ubicacionCandidato: datos.ubicacion ?? '', tieneCv: !!datos.tieneCv } : p;
+      return datos ? { ...p, nombreCandidato: apiPerfil.nombreCompleto(datos), ubicacionCandidato: datos.ubicacion ?? '', tieneCv: !!datos.tieneCv, salarioEsperado: datos.salarioEsperado } : p;
     }));
   }, []);
 
@@ -225,7 +226,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   }, [sesion, notificar, empresaActual]);
 
   /** HU-05.01: postula en el servidor y devuelve el folio. Los documentos todavía no se suben. */
-  const postular = useCallback(async (idVacante: string): Promise<string | null> => {
+  const postular = useCallback(async (idVacante: string, alCerrada?: () => void): Promise<string | null> => {
     if (!sesion) { notificar('Inicia sesión para postularte'); return null; }
     try {
       const folio = await apiPostulaciones.postular(idVacante);
@@ -234,9 +235,14 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
       return folio;
     } catch (error) {
       notificar(mensajeDeError(error));
+      // 409 «La vacante ya esta cerrada.»: se quita de la lista y se muestran similares.
+      if (error instanceof ErrorApi && error.estado === 409 && /cerrada/i.test(error.message)) {
+        void recargarVacantes();
+        alCerrada?.();
+      }
       return null;
     }
-  }, [sesion, notificar, recargar]);
+  }, [sesion, notificar, recargar, recargarVacantes]);
 
   /** HU-06.02 y HU-06.03: mueve una o varias postulaciones; cada una se valida en el servidor. */
   const moverPostulaciones = useCallback(async (identificadores: string[], estado: EstadoPostulacion, motivo?: string, mensajeCandidato?: string) => {

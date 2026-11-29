@@ -33,9 +33,11 @@ export const TODOS_LOS_ESTADOS = [...ETAPAS_POSTULACION, 'No seleccionado'] as c
 /** Compara las habilidades y calcula el porcentaje de coincidencia. */
 export const calcularCoincidencia = (vacante: Vacante, habilidades: Habilidad[]) => {
   const niveles = { 'Básico': 1, 'Intermedio': 2, 'Avanzado': 3 };
-  const presentes = vacante.habilidades.filter(requisito =>
+  // RN-03: solo cuentan las requeridas; las deseables no cambian el porcentaje (igual que Postulaciones).
+  const requeridas = vacante.habilidades.filter(requisito => !requisito.deseable);
+  const presentes = requeridas.filter(requisito =>
     habilidades.some(habilidad => habilidad.nombre.toLowerCase() === requisito.nombre.toLowerCase()
       && niveles[habilidad.nivel] >= niveles[requisito.nivel]));
-  return { porcentaje: Math.round((presentes.length / Math.max(1, vacante.habilidades.length)) * 100),
-    coincidentes: presentes.length, total: vacante.habilidades.length };
+  return { porcentaje: Math.round((presentes.length / Math.max(1, requeridas.length)) * 100),
+    coincidentes: presentes.length, total: requeridas.length };
 };

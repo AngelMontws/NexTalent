@@ -69,7 +69,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
     </div>
     <div className="max-h-none space-y-6 p-5 dark:text-slate-200 sm:p-6 2xl:max-h-[calc(100vh-520px)] 2xl:min-h-[280px] 2xl:overflow-auto">
       <section><h3 className="text-sm font-bold">Sobre esta oportunidad</h3><p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{vacante.descripcion}</p></section>
-      <section><h3 className="text-sm font-bold">Habilidades requeridas</h3><p className="mt-1 text-xs text-slate-500">Cumples {calcularCoincidencia(vacante, perfil.habilidades).coincidentes} de {vacante.habilidades.length} · <strong>{calcularCoincidencia(vacante, perfil.habilidades).porcentaje}% coincidencia</strong>. En verde, las que tienes con el nivel pedido o mayor.</p><div className="mt-3 flex flex-wrap gap-2">{vacante.habilidades.map(elemento => { const cumple = perfil.habilidades.some(propia => propia.nombre === elemento.nombre && NIVEL[propia.nivel] >= NIVEL[elemento.nivel]); return <span key={elemento.nombre} className={`insignia ${cumple ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{cumple && <Check size={12} />} {elemento.nombre} · {elemento.nivel}</span>; })}</div></section>
+      <section><h3 className="text-sm font-bold">Habilidades requeridas</h3><p className="mt-1 text-xs text-slate-500">Cumples {calcularCoincidencia(vacante, perfil.habilidades).coincidentes} de {calcularCoincidencia(vacante, perfil.habilidades).total} requeridas · <strong>{calcularCoincidencia(vacante, perfil.habilidades).porcentaje}% coincidencia</strong>. En verde, las que tienes con el nivel pedido o mayor.</p><div className="mt-3 flex flex-wrap gap-2">{vacante.habilidades.map(elemento => { const cumple = perfil.habilidades.some(propia => propia.nombre === elemento.nombre && NIVEL[propia.nivel] >= NIVEL[elemento.nivel]); return <span key={elemento.nombre} className={`insignia ${cumple ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{cumple && <Check size={12} />} {elemento.nombre} · {elemento.nivel}{elemento.deseable ? ' · deseable' : ''}</span>; })}</div></section>
       <section><h3 className="text-sm font-bold">Lo que harás</h3><ul className="mt-2 list-inside list-disc space-y-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{vacante.responsabilidades.map(elemento => <li key={elemento}>{elemento}</li>)}</ul></section>
       <section><h3 className="text-sm font-bold">Beneficios</h3><ul className="mt-2 space-y-2">{vacante.prestaciones.map(b => <li key={b} className="flex gap-2 text-sm text-slate-600 dark:text-slate-300"><Check size={16} className="shrink-0 text-emerald-600" />{b}</li>)}</ul></section>
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="text-emerald-600" size={17} /> Empresa verificada</div><p className="mt-1 text-xs text-slate-500">Índice de respuesta: <strong>{vacante.indiceRespuesta}%</strong> de postulaciones respondidas.</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Clock3 size={12} /> Vacante activa hasta el {new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long' }).format(new Date(vacante.fechaVencimiento))}</p></div>
@@ -78,7 +78,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
 }
 
 /** Construye el buscador y abre el formulario de postulación. */
-export default function BusquedaCandidato({ alVerPostulaciones: alVerPostulaciones }: { alVerPostulaciones: () => void; }) {
+export default function BusquedaCandidato({ alVerPostulaciones, similarA = null, alVerSimilares, alQuitarSimilares }: { alVerPostulaciones: () => void; similarA?: string | null; alVerSimilares?: (idVacante: string) => void; alQuitarSimilares?: () => void; }) {
   const { vacantes: vacantes, perfil: perfil, postulaciones: postulaciones, postular: postular, recargarPerfil: recargarPerfil, idCandidatoActual: idCandidatoActual } = usarAplicacion();
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [termino, establecerTermino] = useState('');
@@ -96,15 +96,25 @@ export default function BusquedaCandidato({ alVerPostulaciones: alVerPostulacion
   const [folio, establecerFolio] = useState<string | null>(null);
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const activas = useMemo(() => vacantes.filter(estaDisponible), [vacantes]);
-  const filtradas = useMemo(() => activas.filter(elemento => cumpleFiltros(elemento, filtros, termino)), [activas, termino, filtros]);
+  // HU-05.01 c3 y HU-05.03 c4: «similares» = las abiertas que más coinciden con tu perfil, sin la vacante de origen.
+  const filtradas = useMemo(() => {
+    const base = activas.filter(elemento => cumpleFiltros(elemento, filtros, termino));
+    if (!similarA) return base;
+    return base.filter(v => v.identificador !== similarA)
+      .map(v => ({ v, pct: calcularCoincidencia(v, perfil.habilidades).porcentaje }))
+      .sort((a, b) => b.pct - a.pct)
+      .map(x => x.v);
+  }, [activas, termino, filtros, similarA, perfil.habilidades]);
+  const tituloOrigen = similarA ? (postulaciones.find(p => p.idVacante === similarA)?.tituloVacante ?? vacantes.find(v => v.identificador === similarA)?.titulo) : undefined;
   const elegida = filtradas.find(elemento => elemento.identificador === idSeleccionado) || filtradas[0];
   const totalPostuladas = postulaciones.filter(elemento => elemento.idCandidato === idCandidatoActual).length;
   /** Comprueba el CV obligatorio antes de registrar la solicitud. */
   // El CV no viaja con la postulación: el reclutador abre el que el candidato tenga en su perfil (HU-02.02).
-  const realizarPostulacion = async () => { if (!elegida) return; const resultado = await postular(elegida.identificador); if (resultado) { establecerFolio(resultado); establecerPostulando(false); } };
+  const realizarPostulacion = async () => { if (!elegida) return; const id = elegida.identificador; const resultado = await postular(id, () => { establecerPostulando(false); alVerSimilares?.(id); }); if (resultado) { establecerFolio(resultado); establecerPostulando(false); } };
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-4"><TituloPantalla sobretitulo="Explora oportunidades" titulo={`Hola, ${perfil.nombre.split(' ')[0]} 👋`} subtitulo="Encuentra empleos con salario visible, empresas verificadas y seguimiento real de tu postulación." /><div className="hidden items-center gap-2 rounded-xl bg-[#FEF9DF] px-4 py-3 text-sm text-[#745500] dark:bg-[#514324]/40 dark:text-[#F6F0B3] sm:flex"><Sparkles size={17} /><span><strong>{totalPostuladas}</strong> postulaciones en tu perfil</span></div></div>
+    {similarA && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6D9AE] bg-[#FEF9DF] p-4 text-sm text-[#4B380D] dark:border-[#594623] dark:bg-[#514324]/40 dark:text-[#F6F0B3]"><span>{activas.some(v => v.identificador === similarA) ? <><strong>Vacantes similares a {tituloOrigen ? `«${tituloOrigen}»` : 'la que viste'}.</strong> Ordenadas por lo que más coincide con tu perfil.</> : <><strong>{tituloOrigen ? `«${tituloOrigen}»` : 'Esa vacante'} ya no recibe postulaciones.</strong> Estas siguen abiertas, ordenadas por lo que más coincide con tu perfil.</>}</span><button type="button" className="boton-secundario !min-h-9 !text-xs" onClick={alQuitarSimilares}>Ver todas las vacantes</button></div>}
     <div className="relative"><Search size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Buscar por puesto, empresa o habilidad" className="campo h-13 !rounded-2xl !pl-12 !pr-4 !text-sm shadow-suave" value={termino} onChange={evento => establecerTermino(evento.target.value)} placeholder="Puesto, empresa o habilidad…" /></div>
     <div className="md:grid md:grid-cols-[minmax(0,.94fr)_minmax(0,1.06fr)] md:items-start md:gap-4 2xl:grid-cols-[210px_minmax(0,.97fr)_minmax(0,1.03fr)] 2xl:gap-5">
       <aside className="panel hidden p-5 2xl:sticky 2xl:top-24 2xl:block"><div className="mb-5 flex items-center justify-between"><h2 className="font-bold">Filtrar vacantes</h2><SlidersHorizontal size={16} className="text-slate-400" /></div><ControlesFiltros valor={filtros} establecerValor={establecerFiltros} vacantes={activas} termino={termino} /><button type="button" onClick={() => establecerFiltros(filtrosVacios)} className="boton-discreto mt-5 w-full">Limpiar filtros</button></aside>

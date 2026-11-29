@@ -15,7 +15,7 @@ export type EstadoPostulacion = 'Enviada' | 'Vista' | 'En revisión' | 'Entrevis
 export type RolUsuario = 'candidato' | 'reclutador' | 'administrador';
 
 /** Establece la estructura de datos de Habilidad. */
-export interface Habilidad { nombre: string; nivel: NivelHabilidad; }
+export interface Habilidad { nombre: string; nivel: NivelHabilidad; /** Solo en vacantes: true = deseable; si no, requerida. */ deseable?: boolean; }
 /** Establece la estructura de datos de Vacante. */
 export interface Vacante {
   identificador: string;
@@ -51,6 +51,8 @@ export interface Postulacion {
   documentos?: InformacionDocumento[];
   /** El candidato tiene CV cargado (el reclutador lo puede abrir). */
   tieneCv?: boolean;
+  /** HU-06.01 c4: salario mensual que espera el candidato (de su perfil), si lo capturó. */
+  salarioEsperado?: number | null;
   identificador: string;
   folio: string;
   idVacante: string;
