@@ -55,7 +55,7 @@ public sealed class ServicioLoginBloqueoTests
     public async Task ContrasenaIncorrecta_RegistraFalloYDevuelveNull()
     {
         var b = new Bloqueo();
-        var token = await Crear(Usuario(), false, b).LoginAsync("a@b.mx", "x", default);
+        var token = await Crear(Usuario(), false, b).LoginAsync("a@b.mx", "x", TestContext.Current.CancellationToken);
 
         Assert.Null(token);
         Assert.Equal(1, b.Fallos);
@@ -66,7 +66,7 @@ public sealed class ServicioLoginBloqueoTests
     {
         var b = new Bloqueo();
         var u = Usuario(5, Ahora.UtcDateTime.AddMinutes(10));
-        var token = await Crear(u, true, b).LoginAsync("a@b.mx", "ok", default);
+        var token = await Crear(u, true, b).LoginAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
 
         Assert.Null(token);
         Assert.Equal(0, b.Fallos);
@@ -78,7 +78,7 @@ public sealed class ServicioLoginBloqueoTests
     {
         var b = new Bloqueo();
         var u = Usuario(5, Ahora.UtcDateTime.AddMinutes(-1));
-        var token = await Crear(u, true, b).LoginAsync("a@b.mx", "ok", default);
+        var token = await Crear(u, true, b).LoginAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
 
         Assert.Equal("token", token);
         Assert.Equal(1, b.Reinicios);
@@ -88,7 +88,7 @@ public sealed class ServicioLoginBloqueoTests
     public async Task LoginExitosoConFallosPrevios_ReiniciaContador()
     {
         var b = new Bloqueo();
-        var token = await Crear(Usuario(3), true, b).LoginAsync("a@b.mx", "ok", default);
+        var token = await Crear(Usuario(3), true, b).LoginAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
 
         Assert.Equal("token", token);
         Assert.Equal(1, b.Reinicios);
@@ -98,7 +98,7 @@ public sealed class ServicioLoginBloqueoTests
     public async Task LoginExitosoSinFallosPrevios_NoEscribeEnBase()
     {
         var b = new Bloqueo();
-        await Crear(Usuario(0), true, b).LoginAsync("a@b.mx", "ok", default);
+        await Crear(Usuario(0), true, b).LoginAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
 
         Assert.Equal(0, b.Reinicios);
     }
@@ -107,7 +107,7 @@ public sealed class ServicioLoginBloqueoTests
     public async Task CorreoInexistente_DevuelveNullSinTocarContadores()
     {
         var b = new Bloqueo();
-        var token = await Crear(null, false, b).LoginAsync("x@y.mx", "x", default);
+        var token = await Crear(null, false, b).LoginAsync("x@y.mx", "x", TestContext.Current.CancellationToken);
 
         Assert.Null(token);
         Assert.Equal(0, b.Fallos);
