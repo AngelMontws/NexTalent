@@ -7,13 +7,14 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as apiPerfil from '../api/perfil';
+import * as apiEmpresas from '../api/empresas';
 import * as apiVacantes from '../api/vacantes';
 import { ErrorApi, mensajeDeError, registrarAlVencerSesion } from '../api/cliente';
 import * as apiNotificaciones from '../api/notificaciones';
 import * as apiPostulaciones from '../api/postulaciones';
 import { conectarTiempoReal } from '../api/tiempoReal';
 import { borrarSesion, guardarSesion, leerSesionGuardada, type Sesion } from '../api/sesion';
-import type { Postulacion, EstadoPostulacion, InformacionDocumento, Vacante, NuevaVacante, PerfilUsuario, NotificacionReclutador, PreferenciasReclutador } from '../tipos';
+import type { Postulacion, EstadoPostulacion, Vacante, NuevaVacante, PerfilUsuario, NotificacionReclutador, PreferenciasReclutador } from '../tipos';
 
 /** Establece la estructura de datos de EstadoAplicacion. */
 interface EstadoAplicacion {
@@ -27,6 +28,8 @@ interface EstadoAplicacion {
   categoriasHabilidades: string[];
   /** Vuelve a pedir catálogo y vacantes (por ejemplo, después de aprobar una habilidad). */
   recargarCatalogo: () => Promise<void>;
+  /** Vuelve a pedir el perfil del candidato (por ejemplo, después de subir su CV). */
+  recargarPerfil: () => Promise<void>;
   postulaciones: Postulacion[];
   cargandoPostulaciones: boolean;
   perfil: PerfilUsuario;
@@ -34,7 +37,9 @@ interface EstadoAplicacion {
   idCandidatoActual: string;
   /** Empresa del reclutador (empresa_id del JWT). */
   idEmpresaActual: string | null;
-  postular: (idVacante: string, documentos?: InformacionDocumento[]) => Promise<string | null>;
+  /** HU-01.02: estado de verificación de la empresa del reclutador (null mientras carga o si no es reclutador). */
+  empresaReclutador: apiEmpresas.MiEmpresa | null;
+  postular: (idVacante: string) => Promise<string | null>;
   /** Devuelve true si la vacante quedó publicada. */
   publicar: (datos: NuevaVacante) => Promise<boolean>;
   moverPostulaciones: (idsPostulaciones: string[], estado: EstadoPostulacion, motivo?: string, mensajeCandidato?: string) => Promise<void>;
@@ -71,6 +76,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   const [postulaciones, establecerPostulaciones] = useState<Postulacion[]>([]);
   const [cargandoPostulaciones, establecerCargando] = useState(false);
   const [perfilServidor, establecerPerfilServidor] = useState<apiPerfil.PerfilServidor | null>(null);
+  const [empresaReclutador, establecerEmpresaReclutador] = useState<apiEmpresas.MiEmpresa | null>(null);
   const [perfilesLocales, establecerPerfilesLocales] = useState<Record<string, Partial<PerfilUsuario>>>(() => leerJson(CLAVE_PERFILES, {}));
   const [notificacionesReclutador, establecerNotificacionesReclutador] = useState<NotificacionReclutador[]>([]);
   const [avisoTemporal, establecerAvisoTemporal] = useState<string | null>(null);
@@ -122,14 +128,20 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   useEffect(() => { primeraCarga.current = recargarVacantes(); }, [recargarVacantes]);
 
   /** HU-02.01: el candidato ve su perfil real (nombre, ubicación y habilidades con nivel). */
-  useEffect(() => {
+  const recargarPerfil = useCallback(async () => {
     if (sesion?.rol !== 'candidato') { establecerPerfilServidor(null); return; }
-    let vigente = true;
-    apiPerfil.obtenerMiPerfil()
-      .then(datos => { if (vigente) establecerPerfilServidor(datos); })
-      .catch(error => { if (vigente) notificar(mensajeDeError(error)); });
-    return () => { vigente = false; };
+    try { establecerPerfilServidor(await apiPerfil.obtenerMiPerfil()); }
+    catch (error) { notificar(mensajeDeError(error)); }
   }, [sesion, notificar]);
+  useEffect(() => { void recargarPerfil(); }, [recargarPerfil]);
+
+  /** HU-01.02: el reclutador sabe si su empresa ya fue verificada (si no, no puede publicar). */
+  useEffect(() => {
+    if (sesion?.rol !== 'reclutador') { establecerEmpresaReclutador(null); return; }
+    let vigente = true;
+    apiEmpresas.miEmpresa().then(e => { if (vigente) establecerEmpresaReclutador(e); }).catch(() => { /* Sin datos: se usa el nombre de las vacantes. */ });
+    return () => { vigente = false; };
+  }, [sesion]);
 
   /** Nombre y ubicación de cada candidato para el reclutador; se piden una sola vez por candidato. */
   const perfilesCandidatos = useRef(new Map<string, Promise<apiPerfil.PerfilServidor | null>>());
@@ -140,7 +152,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
     }
     return Promise.all(lista.map(async p => {
       const datos = await cache.get(p.idCandidato);
-      return datos ? { ...p, nombreCandidato: apiPerfil.nombreCompleto(datos), ubicacionCandidato: datos.ubicacion ?? '' } : p;
+      return datos ? { ...p, nombreCandidato: apiPerfil.nombreCompleto(datos), ubicacionCandidato: datos.ubicacion ?? '', tieneCv: !!datos.tieneCv } : p;
     }));
   }, []);
 
@@ -274,9 +286,9 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
 
   const [preferenciasEditadas, establecerPreferenciasEditadas] = useState<Partial<PreferenciasReclutador>>({});
   const preferenciasReclutador: PreferenciasReclutador = useMemo(() => ({
-    nombreContacto: sesion ? nombreDesdeCorreo(sesion.correo) : '', empresa: empresaActual,
+    nombreContacto: sesion ? nombreDesdeCorreo(sesion.correo) : '', empresa: empresaReclutador?.nombre ?? empresaActual,
     correo: sesion?.correo ?? '', celular: '', aceptaWhatsapp: false, sitioWeb: '', ...preferenciasEditadas
-  }), [sesion, empresaActual, preferenciasEditadas]);
+  }), [sesion, empresaActual, empresaReclutador, preferenciasEditadas]);
   const actualizarPreferenciasReclutador = useCallback((siguiente: Partial<PreferenciasReclutador>) => {
     establecerPreferenciasEditadas(anteriores => ({ ...anteriores, ...siguiente }));
     notificar('Preferencias guardadas en este navegador');
@@ -294,10 +306,10 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   }, [notificar]);
 
   const valor = useMemo<EstadoAplicacion>(() => ({
-    sesion, entrar, salir, vacantes, catalogoHabilidades, categoriasHabilidades, recargarCatalogo: recargarVacantes, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual,
+    sesion, entrar, salir, vacantes, catalogoHabilidades, categoriasHabilidades, recargarCatalogo: recargarVacantes, recargarPerfil, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual, empresaReclutador,
     postular, publicar, moverPostulaciones, abrirPerfilCandidato, actualizarPerfil, guardarPerfil,
     preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar
-  }), [sesion, entrar, salir, vacantes, catalogoHabilidades, categoriasHabilidades, recargarVacantes, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual,
+  }), [sesion, entrar, salir, vacantes, catalogoHabilidades, categoriasHabilidades, recargarVacantes, recargarPerfil, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual, empresaReclutador,
     postular, publicar, moverPostulaciones, abrirPerfilCandidato, actualizarPerfil, guardarPerfil,
     preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar]);
   return <ContextoAplicacion.Provider value={valor}>{children}</ContextoAplicacion.Provider>;

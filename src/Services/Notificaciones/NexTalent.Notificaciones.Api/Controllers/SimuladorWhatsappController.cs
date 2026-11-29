@@ -2,10 +2,14 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NexTalent.Notificaciones.Application;
 using NexTalent.Notificaciones.Infrastructure;
 using NexTalent.Notificaciones.Infrastructure.Data;
 
 namespace NexTalent.Notificaciones.Api.Controllers;
+
+/// <summary>SOLO DESARROLLO: botón «Postularme» que se simula tocar.</summary>
+public sealed record SolicitudBotonSimulado(string IdAlerta, string Boton);
 
 /// <summary>
 /// SOLO DESARROLLO: lo que el simulador "envió" por WhatsApp a los números de la persona que inició sesión
@@ -40,5 +44,58 @@ public sealed class SimuladorWhatsappController(IServiceProvider servicios, IHos
             .ToHashSet();
 
         return Ok(simulador.Enviados.Where(m => telefonos.Contains(m.Telefono)).Reverse().Take(Maximo));
+    }
+
+    /// <summary>SOLO DESARROLLO: manda ya la alerta P-01 a quien inició sesión, sin esperar las 9:00.</summary>
+    [HttpPost("alertas")]
+    public async Task<IActionResult> EnviarAlerta(CancellationToken ct)
+    {
+        if (!ambiente.IsDevelopment() || servicios.GetService<ServicioAlertasVacantes>() is not { } alertas)
+        {
+            return NotFound();
+        }
+
+        if (!Guid.TryParse(User.FindFirstValue("sub"), out var usuario))
+        {
+            return Unauthorized();
+        }
+
+        var enviadas = await alertas.EnviarAsync(usuario, forzar: true, ct);
+        return Ok(new
+        {
+            enviadas,
+            mensaje = enviadas > 0
+                ? "Alerta enviada al simulador."
+                : "No se envió: revisa que tu WhatsApp esté vinculado, que elegiste frecuencia y que haya vacantes compatibles nuevas."
+        });
+    }
+
+    /// <summary>SOLO DESARROLLO: simula que la persona toca un botón «Postularme» de una alerta (mismo camino que el webhook).</summary>
+    [HttpPost("boton")]
+    public async Task<IActionResult> TocarBoton(SolicitudBotonSimulado solicitud, CancellationToken ct)
+    {
+        if (!ambiente.IsDevelopment()
+            || servicios.GetService<ServicioWebhook>() is not { } webhook
+            || servicios.GetService<NotificacionesDbContext>() is not { } db)
+        {
+            return NotFound();
+        }
+
+        if (!Guid.TryParse(User.FindFirstValue("sub"), out var usuario))
+        {
+            return Unauthorized();
+        }
+
+        var telefono = await db.Contactos.AsNoTracking().Where(c => c.UsuarioId == usuario)
+            .Select(c => c.TelefonoWhatsapp).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(telefono))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Primero vincula tu WhatsApp.");
+        }
+
+        // Meta manda el número sin "+".
+        await webhook.ProcesarAsync(
+            LectorWebhook.Leer(SimuladorWhatsapp.WebhookBoton(telefono.TrimStart('+'), solicitud.IdAlerta, solicitud.Boton)), ct);
+        return Ok();
     }
 }

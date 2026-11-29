@@ -271,9 +271,62 @@ public sealed class AlertasRepositorio(NotificacionesDbContext db) : IAlertas
             .FirstOrDefaultAsync(ct);
 }
 
-/// <summary>Cliente HTTP interno hacia NexTalent.Postulaciones protegido con X-Internal-Api-Key.</summary>
-public sealed class ClientePostulacionesInterno(HttpClient http) : IPostulaciones
+/// <summary>HU-07.02: quién recibe alertas y qué se le envió (alerta_vacante_enviada + bitácora en notificacion).</summary>
+public sealed class RegistroAlertas(NotificacionesDbContext db) : IRegistroAlertas
 {
+    public async Task<IReadOnlyList<DestinatarioAlerta>> DestinatariosAsync(Guid? soloUsuario, CancellationToken ct)
+    {
+        var contactos = await db.Contactos.AsNoTracking()
+            .Where(c => c.Rol == "Candidato" && c.WhatsappOptIn && c.TelefonoWhatsapp != null
+                && (c.FrecuenciaAlertas == ServicioAlertasVacantes.Diaria || c.FrecuenciaAlertas == ServicioAlertasVacantes.Semanal)
+                && (soloUsuario == null || c.UsuarioId == soloUsuario))
+            .ToListAsync(ct);
+        var ids = contactos.Select(c => c.UsuarioId).ToList();
+        var enviadas = (await db.AlertasEnviadas.AsNoTracking().Where(a => ids.Contains(a.UsuarioId)).ToListAsync(ct))
+            .ToLookup(a => a.UsuarioId);
+
+        return [.. contactos.Select(c => new DestinatarioAlerta(
+            c.UsuarioId, c.TelefonoWhatsapp!, c.FrecuenciaAlertas,
+            enviadas[c.UsuarioId].Select(a => (DateTimeOffset?)a.EnviadaEn).Max(),
+            [.. enviadas[c.UsuarioId].Select(a => a.VacanteId).Distinct()]))];
+    }
+
+    public async Task RegistrarAsync(AlertaEnviada alerta, CancellationToken ct)
+    {
+        foreach (var (vacante, boton) in alerta.Botones)
+        {
+            db.AlertasEnviadas.Add(new AlertaVacanteEnviada
+            {
+                UsuarioId = alerta.UsuarioId, VacanteId = vacante.VacanteId,
+                IdAlerta = alerta.IdAlerta, Boton = boton, EnviadaEn = alerta.Fecha
+            });
+            db.Notificaciones.Add(new NotificacionFila
+            {
+                Id = Guid.CreateVersion7(), UsuarioId = alerta.UsuarioId, VacanteId = vacante.VacanteId,
+                TituloVacante = vacante.Titulo, NombreEmpresa = vacante.NombreEmpresa,
+                Canal = Canal.Whatsapp, Plantilla = ServicioAlertasVacantes.Plantilla, EstadoEnvio = EstadoEnvio.Enviada,
+                Intentos = 1, CreadaEn = alerta.Fecha, EnviadaEn = alerta.Fecha, IdExterno = alerta.IdAlerta
+            });
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>Cliente HTTP interno hacia NexTalent.Postulaciones protegido con X-Internal-Api-Key.</summary>
+public sealed class ClientePostulacionesInterno(HttpClient http) : IPostulaciones, ISugerenciasVacantes
+{
+    public async Task<IReadOnlyList<VacanteSugerida>> SugerirAsync(
+        Guid candidatoId, IReadOnlyCollection<Guid> yaEnviadas, CancellationToken ct)
+    {
+        using var respuesta = await http.PostAsJsonAsync(
+            "/interno/postulaciones/sugerencias",
+            new { CandidatoId = candidatoId, YaEnviadas = yaEnviadas, Maximo = 3 },
+            ct);
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadFromJsonAsync<List<VacanteSugerida>>(cancellationToken: ct) ?? [];
+    }
+
     private sealed record RespuestaInterna(string Tipo, string? Folio);
 
     public async Task<ResultadoPostulacion> PostularAsync(Guid candidatoId, Guid vacanteId, CancellationToken ct)

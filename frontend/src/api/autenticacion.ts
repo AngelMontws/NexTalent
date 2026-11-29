@@ -3,8 +3,9 @@
  * Inicio de sesión y registro con Identidad (Backend 1), por el gateway en /api/auth.
  * POST /api/auth/login { email, password } → 200 { accessToken } (Identidad, #63).
  */
-import { ErrorApi, pedir } from './cliente';
-import { crearSesion, type Sesion } from './sesion';
+import { ErrorApi, mensajeDeError, pedir } from './cliente';
+import * as apiPerfil from './perfil';
+import { crearSesion, guardarSesion, type Sesion } from './sesion';
 
 interface RespuestaLogin { accessToken?: string; token?: string; }
 
@@ -28,25 +29,48 @@ export async function iniciarSesion(correo: string, contrasena: string): Promise
   return sesion;
 }
 
-/** Datos del registro de candidato (HU-01.01). Contrato propuesto: POST /api/auth/registro → 201, luego login. */
+/** Datos del registro de candidato (HU-01.01). El celular se vincula después, con código, en "Mi cuenta". */
 export interface DatosRegistro {
   email: string; password: string; nombres: string; apellidoPaterno: string; apellidoMaterno: string;
   edad: number; ocupacion: string; curp: string; calle: string; numeroExterior: string; colonia: string;
-  municipio: string; entidadFederativa: string; codigoPostal: string; telefonoWhatsapp: string;
-  whatsappOptIn: boolean; avisoPrivacidadAceptado: boolean;
+  municipio: string; entidadFederativa: string; codigoPostal: string;
 }
 
-export async function registrarCandidato(datos: DatosRegistro): Promise<Sesion> {
+/**
+ * HU-01.01 en tres pasos:
+ * 1) POST /api/auth/registro crea la cuenta (Identidad guarda la fecha y versión del aviso de privacidad).
+ * 2) Se inicia sesión.
+ * 3) PUT /api/perfil/me guarda nombre completo, edad, ocupación, CURP y domicilio.
+ * Si el paso 3 falla (por ejemplo, CURP repetida), la cuenta ya existe: se entra igual y se avisa qué corregir.
+ */
+export async function registrarCandidato(datos: DatosRegistro): Promise<{ sesion: Sesion; aviso: string | null }> {
+  const nombre = [datos.nombres, datos.apellidoPaterno, datos.apellidoMaterno].filter(Boolean).join(' ');
   try {
-    await pedir<unknown>('/api/auth/registro', { metodo: 'POST', cuerpo: datos, sinToken: true });
+    await pedir<unknown>('/api/auth/registro', {
+      metodo: 'POST', sinToken: true,
+      cuerpo: { email: datos.email, password: datos.password, rol: 'Candidato', nombre }
+    });
   } catch (error) {
-    if (error instanceof ErrorApi && error.estado === 404) {
-      throw new ErrorApi(404, 'El registro todavía no está disponible en el servidor.');
-    }
     if (error instanceof ErrorApi && error.estado === 409) {
-      throw new ErrorApi(409, 'Ya existe una cuenta con ese correo.');
+      throw new ErrorApi(409, 'Este correo ya tiene una cuenta. Inicia sesión con él.');
     }
     throw error;
   }
-  return iniciarSesion(datos.email, datos.password);
+
+  const sesion = await iniciarSesion(datos.email, datos.password);
+  // El PUT necesita el token: se guarda la sesión antes (ProveedorAplicacion la vuelve a guardar al entrar).
+  guardarSesion(sesion);
+  try {
+    const actual = await apiPerfil.obtenerMiPerfil();
+    await apiPerfil.guardarMiPerfil(actual, {
+      nombrePila: datos.nombres, apellidoPaterno: datos.apellidoPaterno, apellidoMaterno: datos.apellidoMaterno,
+      edad: String(datos.edad), titulo: datos.ocupacion,
+      ubicacion: [datos.municipio, datos.entidadFederativa].filter(Boolean).join(', '),
+      curp: datos.curp, calle: datos.calle, numeroExterior: datos.numeroExterior, colonia: datos.colonia,
+      municipio: datos.municipio, entidadFederativa: datos.entidadFederativa, codigoPostal: datos.codigoPostal
+    }, new Map());
+    return { sesion, aviso: 'Cuenta creada. Agrega al menos 3 habilidades y vincula tu WhatsApp en «Mi cuenta» para postularte.' };
+  } catch (error) {
+    return { sesion, aviso: `Tu cuenta se creó, pero no pudimos guardar tus datos: ${mensajeDeError(error)} Corrígelos en «Mi cuenta».` };
+  }
 }

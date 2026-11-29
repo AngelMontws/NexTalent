@@ -4,7 +4,8 @@
  * GET/PUT /api/perfil/me: el propio candidato. GET /api/perfil/{id}: el reclutador ve a un candidato.
  * CURP y domicilio solo los recibe y los ve el propio candidato (objeto sensibles).
  */
-import { pedir } from './cliente';
+import { ErrorApi, pedir } from './cliente';
+import { leerToken } from './sesion';
 import type { NivelHabilidad, PerfilUsuario } from '../tipos';
 
 interface HabilidadPerfilServidor { habilidadId: string; nivel: number; nivelNombre: string; }
@@ -13,6 +14,8 @@ export interface PerfilServidor {
   edad: number | null; ocupacion: string | null; ubicacion: string | null;
   salarioEsperado: number | null; modalidadPreferida: string | null; completitudPct: number; version: number;
   habilidades: HabilidadPerfilServidor[];
+  /** HU-02.02: ya subió su CV en PDF. */
+  tieneCv?: boolean;
   sensibles: {
     curp: string | null; calle: string | null; numeroExterior: string | null; colonia: string | null;
     municipioAlcaldia: string | null; estadoMx: string | null; codigoPostal: string | null;
@@ -33,7 +36,8 @@ export function aPantalla(p: PerfilServidor, nombreHabilidad: (id: string) => st
     habilidades: p.habilidades.map(h => ({ nombre: nombreHabilidad(h.habilidadId), nivel: NIVEL_A_PANTALLA[h.nivelNombre] ?? 'Básico' })),
     curp: p.sensibles?.curp ?? '', calle: p.sensibles?.calle ?? '', numeroExterior: p.sensibles?.numeroExterior ?? '',
     colonia: p.sensibles?.colonia ?? '', municipio: p.sensibles?.municipioAlcaldia ?? '',
-    entidadFederativa: p.sensibles?.estadoMx ?? '', codigoPostal: p.sensibles?.codigoPostal ?? ''
+    entidadFederativa: p.sensibles?.estadoMx ?? '', codigoPostal: p.sensibles?.codigoPostal ?? '',
+    tieneCv: !!p.tieneCv
   };
 }
 
@@ -70,4 +74,47 @@ export function guardarMiPerfil(actual: PerfilServidor, datos: Partial<PerfilUsu
       } : null
     }
   });
+}
+
+/** HU-02.02: CV en PDF de máximo 2 MB (el servidor también revisa que el contenido sea PDF). */
+export const TAMANO_MAXIMO_CV = 2 * 1024 * 1024;
+
+/** El CV viaja como archivo (multipart) o como PDF: no sirve el cliente JSON. */
+async function pedirArchivo(ruta: string, metodo: string, cuerpo?: FormData): Promise<Response> {
+  const token = leerToken();
+  let r: Response;
+  try {
+    r = await fetch(ruta, { method: metodo, body: cuerpo, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ErrorApi(0, 'No hay conexión con el servidor. Revisa que el backend esté encendido.');
+  }
+  if (r.ok) return r;
+  const problema = await r.json().catch(() => ({})) as { title?: string; errors?: Record<string, string[]> };
+  const motivo = problema.errors ? Object.values(problema.errors).flat().join(' ') : '';
+  throw new ErrorApi(r.status, motivo || (r.status === 404 ? 'No hay CV cargado.' : problema.title || `Error ${r.status}`));
+}
+
+export async function subirCv(archivo: File): Promise<void> {
+  const datos = new FormData();
+  datos.append('archivo', archivo);
+  await pedirArchivo('/api/perfil/me/cv', 'PUT', datos);
+}
+
+export async function quitarCv(): Promise<void> {
+  await pedirArchivo('/api/perfil/me/cv', 'DELETE');
+}
+
+/** Abre el CV en una pestaña nueva (el propio, o el de un candidato si quien lo pide es reclutador). */
+export async function abrirCv(idCandidato?: string): Promise<void> {
+  // La pestaña se abre antes de la petición para que el navegador no la bloquee como ventana emergente.
+  const ventana = window.open('', '_blank');
+  try {
+    const r = await pedirArchivo(idCandidato ? `/api/perfil/${idCandidato}/cv` : '/api/perfil/me/cv', 'GET');
+    const url = URL.createObjectURL(await r.blob());
+    if (ventana) ventana.location.href = url; else window.location.assign(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    ventana?.close();
+    throw error;
+  }
 }

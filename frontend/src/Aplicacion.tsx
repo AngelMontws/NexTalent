@@ -4,7 +4,7 @@
  * Los nombres propios están en español; React, HTML y Tailwind mantienen su sintaxis oficial.
  */
 import { useEffect, useState } from 'react';
-import { Bell, Check, CircleUserRound, Settings2, MessageCircle, ClipboardList, Compass, LayoutDashboard, ListChecks, Menu, Moon, PanelLeftClose, PanelLeftOpen, PlusCircle, ShieldCheck, Sun, X, LogOut } from 'lucide-react';
+import { Bell, Building2, Check, CircleUserRound, Settings2, MessageCircle, ClipboardList, Compass, LayoutDashboard, ListChecks, Menu, Moon, PanelLeftClose, PanelLeftOpen, PlusCircle, ShieldCheck, Sun, X, LogOut } from 'lucide-react';
 import BusquedaCandidato from './paginas/BusquedaCandidato';
 import PostulacionesCandidato from './paginas/PostulacionesCandidato';
 import PublicacionVacante from './paginas/PublicacionVacante';
@@ -12,23 +12,24 @@ import TableroReclutador from './paginas/TableroReclutador';
 import ConfiguracionPerfil from './paginas/ConfiguracionPerfil';
 import NotificacionesReclutador from './paginas/NotificacionesReclutador';
 import ModeracionHabilidades from './paginas/ModeracionHabilidades';
+import VerificacionEmpresas from './paginas/VerificacionEmpresas';
 import { usarAplicacion } from './contexto/ContextoAplicacion';
 import PantallaAutenticacion from './componentes/PantallaAutenticacion';
 import type { Sesion } from './api/sesion';
 import type { RolUsuario } from './tipos';
 
 /** Establece la estructura de datos de Pagina. */
-type Pagina = 'buscar' | 'postulaciones' | 'publicar' | 'kanban' | 'perfil' | 'notificaciones' | 'habilidades';
+type Pagina = 'buscar' | 'postulaciones' | 'publicar' | 'kanban' | 'perfil' | 'notificaciones' | 'habilidades' | 'empresas';
 /** Opciones de navegación disponibles según el tipo de usuario. */
 const MENUS_POR_ROL: Record<RolUsuario, { pagina: Pagina; etiqueta: string; corta: string; icon: typeof Compass; }[]> = {
   candidato: [{ pagina: 'buscar', etiqueta: 'Buscar vacantes', corta: 'Buscar', icon: Compass }, { pagina: 'postulaciones', etiqueta: 'Mis postulaciones', corta: 'Postulaciones', icon: ClipboardList }, { pagina: 'perfil', etiqueta: 'Mi cuenta', corta: 'Cuenta', icon: Settings2 }],
   reclutador: [{ pagina: 'kanban', etiqueta: 'Postulaciones', corta: 'Tablero', icon: LayoutDashboard }, { pagina: 'publicar', etiqueta: 'Publicar vacante', corta: 'Publicar', icon: PlusCircle }, { pagina: 'notificaciones', etiqueta: 'Notificaciones', corta: 'Avisos', icon: MessageCircle }, { pagina: 'perfil', etiqueta: 'Mi cuenta', corta: 'Cuenta', icon: Settings2 }],
-  administrador: [{ pagina: 'habilidades', etiqueta: 'Habilidades propuestas', corta: 'Habilidades', icon: ListChecks }]
+  administrador: [{ pagina: 'empresas', etiqueta: 'Empresas por verificar', corta: 'Empresas', icon: Building2 }, { pagina: 'habilidades', etiqueta: 'Habilidades propuestas', corta: 'Habilidades', icon: ListChecks }]
 };
 /** Primera pantalla de cada rol. */
-const INICIO_POR_ROL: Record<RolUsuario, Pagina> = { candidato: 'buscar', reclutador: 'kanban', administrador: 'habilidades' };
+const INICIO_POR_ROL: Record<RolUsuario, Pagina> = { candidato: 'buscar', reclutador: 'kanban', administrador: 'empresas' };
 /** Texto del encabezado por rol. */
-const SUBTITULO_POR_ROL: Record<RolUsuario, string> = { candidato: 'Tu siguiente paso profesional', reclutador: 'Gestión de talento', administrador: 'Moderación del catálogo' };
+const SUBTITULO_POR_ROL: Record<RolUsuario, string> = { candidato: 'Tu siguiente paso profesional', reclutador: 'Gestión de talento', administrador: 'Administración de la plataforma' };
 /** Ejecuta la operación leerModoOscuro dentro del frontend. */
 const leerModoOscuro = () => { try { return localStorage.getItem('nextalent-dark') === 'true'; } catch { return false; } };
 /** La barra lateral compacta (solo iconos) se recuerda en este navegador. */
@@ -40,7 +41,7 @@ function Marca({ compacta = false, alPulsar }: { compacta?: boolean; alPulsar: (
 }
 /** Controla la navegación del sistema y muestra la pantalla correspondiente al rol. */
 export default function Aplicacion() {
-  const { sesion, entrar, salir, perfil, postulaciones, avisoTemporal, notificacionesReclutador, preferenciasReclutador, idCandidatoActual } = usarAplicacion();
+  const { sesion, entrar, salir, perfil, postulaciones, avisoTemporal, notificacionesReclutador, preferenciasReclutador, idCandidatoActual, empresaReclutador } = usarAplicacion();
   // El rol sale del token de Identidad: no se puede cambiar desde la pantalla.
   const rol: RolUsuario = sesion?.rol ?? 'candidato';
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
@@ -77,7 +78,7 @@ export default function Aplicacion() {
     </aside>
     <header className="sticky top-0 z-30 flex h-[70px] items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:bg-white/95 sm:backdrop-blur-xl dark:border-slate-800 dark:bg-slate-900 sm:dark:bg-slate-900/95 sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-2 sm:gap-3"><div className="lg:hidden"><Marca compacta alPulsar={irAlInicio} /></div><div className="hidden lg:block"><div className="mt-0.5 text-sm font-bold">{SUBTITULO_POR_ROL[rol]}</div></div></div>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2"><button type="button" className="boton-discreto !h-11 !w-11 !p-0" onClick={() => establecerOscuro(valor => !valor)} aria-label={oscuro ? 'Activar modo claro' : 'Activar modo oscuro'}>{oscuro ? <Sun size={19} /> : <Moon size={19} />}</button><button type="button" onClick={() => navegar(rol === 'candidato' ? 'postulaciones' : rol === 'reclutador' ? 'notificaciones' : 'habilidades')} className="boton-discreto relative !h-11 !w-11 !p-0" aria-label="Ver actividad"><Bell size={19} />{sinLeer > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#CD9901]" />}</button><div className="ml-1 hidden h-9 w-px bg-slate-200 dark:bg-slate-700 sm:block" /><button type="button" className="boton-discreto hidden !text-xs sm:inline-flex" onClick={cerrarSesion}><LogOut size={15} /> Salir</button><button type="button" onClick={() => { if (rol !== 'administrador') navegar('perfil'); }} aria-label="Abrir mi perfil" title="Mi cuenta" className="ml-1 flex items-center gap-2 rounded-xl p-1 transition hover:bg-[#F6F0B3]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#CD9901]"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{(rol === 'candidato' ? perfil.datosFotografia : preferenciasReclutador.datosFotografia) ? <img src={rol === 'candidato' ? perfil.datosFotografia : preferenciasReclutador.datosFotografia} alt="Avatar" className="h-full w-full rounded-full object-cover" /> : <CircleUserRound size={20} />} </div><div className="hidden max-w-36 sm:block"><p className="truncate text-xs font-bold">{rol === 'candidato' ? perfil.nombre : rol === 'reclutador' ? preferenciasReclutador.empresa : 'Administración'}</p><p className="text-[10px] text-slate-400">{rol === 'candidato' ? 'Candidato' : rol === 'reclutador' ? 'Empresa verificada' : 'Administrador'}</p></div></button><button type="button" className="boton-discreto !h-11 !w-11 !p-0 lg:hidden" onClick={() => establecerMenuMovil(valor => !valor)} aria-label="Abrir menú" aria-expanded={menuMovil}>{menuMovil ? <X size={21} /> : <Menu size={21} />}</button></div>
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2"><button type="button" className="boton-discreto !h-11 !w-11 !p-0" onClick={() => establecerOscuro(valor => !valor)} aria-label={oscuro ? 'Activar modo claro' : 'Activar modo oscuro'}>{oscuro ? <Sun size={19} /> : <Moon size={19} />}</button><button type="button" onClick={() => navegar(rol === 'candidato' ? 'postulaciones' : rol === 'reclutador' ? 'notificaciones' : 'empresas')} className="boton-discreto relative !h-11 !w-11 !p-0" aria-label="Ver actividad"><Bell size={19} />{sinLeer > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#CD9901]" />}</button><div className="ml-1 hidden h-9 w-px bg-slate-200 dark:bg-slate-700 sm:block" /><button type="button" className="boton-discreto hidden !text-xs sm:inline-flex" onClick={cerrarSesion}><LogOut size={15} /> Salir</button><button type="button" onClick={() => { if (rol !== 'administrador') navegar('perfil'); }} aria-label="Abrir mi perfil" title="Mi cuenta" className="ml-1 flex items-center gap-2 rounded-xl p-1 transition hover:bg-[#F6F0B3]/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#CD9901]"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{(rol === 'candidato' ? perfil.datosFotografia : preferenciasReclutador.datosFotografia) ? <img src={rol === 'candidato' ? perfil.datosFotografia : preferenciasReclutador.datosFotografia} alt="Avatar" className="h-full w-full rounded-full object-cover" /> : <CircleUserRound size={20} />} </div><div className="hidden max-w-36 sm:block"><p className="truncate text-xs font-bold">{rol === 'candidato' ? perfil.nombre : rol === 'reclutador' ? preferenciasReclutador.empresa : 'Administración'}</p><p className="text-[10px] text-slate-400">{rol === 'candidato' ? 'Candidato' : rol === 'reclutador' ? (empresaReclutador && !empresaReclutador.verificada ? 'Empresa en revisión' : 'Empresa verificada') : 'Administrador'}</p></div></button><button type="button" className="boton-discreto !h-11 !w-11 !p-0 lg:hidden" onClick={() => establecerMenuMovil(valor => !valor)} aria-label="Abrir menú" aria-expanded={menuMovil}>{menuMovil ? <X size={21} /> : <Menu size={21} />}</button></div>
     </header>
     {menuMovil && <div className="fixed inset-x-3 top-[76px] z-40 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900 lg:hidden"><button type="button" className="boton-discreto w-full text-xs" onClick={cerrarSesion}><LogOut size={14} /> Cerrar sesión</button></div>}
     <main className="mx-auto max-w-[1640px] min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-7 lg:pb-12 lg:pt-8 xl:px-9" id="main">
@@ -88,6 +89,7 @@ export default function Aplicacion() {
       {pagina === 'perfil' && <ConfiguracionPerfil key={rol} rol={rol} />}
       {pagina === 'notificaciones' && <NotificacionesReclutador alConfigurar={() => navegar('perfil')} />}
       {pagina === 'habilidades' && <ModeracionHabilidades />}
+      {pagina === 'empresas' && <VerificacionEmpresas />}
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-400 dark:border-slate-800"><span>© NexTalent · Bolsa de trabajo</span><span>{sesion.correo}</span></footer>
     </main>
     <nav aria-label="Navegación móvil" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-slate-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,.06)] dark:border-slate-800 dark:bg-slate-900 lg:hidden">{navegacionActual.map(item => <button key={item.pagina} type="button" onClick={() => navegar(item.pagina)} aria-current={pagina === item.pagina ? 'page' : undefined} aria-label={item.etiqueta} className={`relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${pagina === item.pagina ? 'text-[#9A7100] dark:text-[#D4AF36]' : 'text-slate-500 dark:text-slate-400'}`}>{pagina === item.pagina && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-[#CD9901]" />}<span className="relative"><item.icon size={22} />{contador(item.pagina) > 0 && <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-[#CD9901] px-1 text-center text-[9px] leading-4 text-[#302817]">{contador(item.pagina)}</span>}</span><span className="max-w-full truncate px-1">{item.corta}</span></button>)}</nav>

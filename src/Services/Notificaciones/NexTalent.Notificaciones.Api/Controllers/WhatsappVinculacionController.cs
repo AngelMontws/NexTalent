@@ -11,7 +11,10 @@ public sealed record SolicitudVincularWhatsapp(string Numero, bool AceptaAvisos)
 public sealed record SolicitudVerificarWhatsapp(string Codigo);
 
 /// <summary>Numero: los 10 digitos nacionales, solo si esta vinculado (con consentimiento vigente).</summary>
-public sealed record EstadoVinculacionWhatsapp(bool Vinculado, string? Numero);
+public sealed record EstadoVinculacionWhatsapp(bool Vinculado, string? Numero, string FrecuenciaAlertas);
+
+/// <summary>Diaria, Semanal o Ninguna (HU-07.02).</summary>
+public sealed record SolicitudFrecuenciaAlertas(string? Frecuencia);
 
 /// <summary>
 /// HU-07.01: vinculacion opt-in de numero telefonico con codigo OTP de 6 digitos. Requiere JWT.
@@ -37,12 +40,53 @@ public sealed class WhatsappVinculacionController(IServiceProvider servicios) : 
 
         var contacto = await db.Contactos.AsNoTracking()
             .Where(c => c.UsuarioId == usuarioId)
-            .Select(c => new { c.TelefonoWhatsapp, c.WhatsappOptIn })
+            .Select(c => new { c.TelefonoWhatsapp, c.WhatsappOptIn, c.FrecuenciaAlertas })
             .FirstOrDefaultAsync(ct);
 
         var vinculado = contacto is { WhatsappOptIn: true, TelefonoWhatsapp.Length: > 0 };
         var digitos = vinculado ? new string(contacto!.TelefonoWhatsapp!.Where(char.IsDigit).ToArray()) : null;
-        return Ok(new EstadoVinculacionWhatsapp(vinculado, digitos is { Length: >= 10 } ? digitos[^10..] : null));
+        return Ok(new EstadoVinculacionWhatsapp(
+            vinculado, digitos is { Length: >= 10 } ? digitos[^10..] : null, contacto?.FrecuenciaAlertas ?? ServicioAlertasVacantes.Ninguna));
+    }
+
+    /// <summary>HU-07.02: el candidato elige recibir alertas de vacantes diaria, semanal o ninguna. Requiere WhatsApp vinculado.</summary>
+    [HttpPut("alertas")]
+    public async Task<IActionResult> Frecuencia(SolicitudFrecuenciaAlertas solicitud, CancellationToken ct)
+    {
+        if (ObtenerUsuarioId(User) is not { } usuarioId)
+        {
+            return Unauthorized();
+        }
+
+        var frecuencia = ServicioAlertasVacantes.Frecuencias.FirstOrDefault(
+            f => string.Equals(f, solicitud.Frecuencia?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (frecuencia is null)
+        {
+            return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+            {
+                ["frecuencia"] = ["Elige Diaria, Semanal o Ninguna."]
+            }));
+        }
+
+        if (servicios.GetService<NotificacionesDbContext>() is not { } db)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        var contacto = await db.Contactos.FirstOrDefaultAsync(c => c.UsuarioId == usuarioId, ct);
+        if (contacto is null || contacto.Rol != "Candidato")
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Las alertas de vacantes son para candidatos.");
+        }
+
+        if (frecuencia != ServicioAlertasVacantes.Ninguna && !(contacto.WhatsappOptIn && contacto.TelefonoWhatsapp is not null))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "Primero vincula tu WhatsApp para recibir alertas.");
+        }
+
+        contacto.FrecuenciaAlertas = frecuencia;
+        await db.SaveChangesAsync(ct);
+        return Ok(new { frecuencia });
     }
 
     [HttpPost("vincular")]

@@ -39,9 +39,10 @@ public static class PostulacionesDbInitializer
 
         var ahora = reloj.GetUtcNow();
         db.Vacantes.AddRange(
-            Vacante(Vacante1, Empresa1, "Desarrollador Backend .NET Jr.", "Empresa de prueba 1", true, ahora),
-            Vacante(Vacante2, Empresa2, "Desarrollador Frontend Jr.", "Empresa de prueba 2", true, ahora),
-            Vacante(Vacante3, Empresa1, "Administrador de Base de Datos Jr.", "Empresa de prueba 1", false, ahora));
+            // Mismos datos que siembra Vacantes (salario mensual en MXN), para que las alertas P-01 muestren el rango.
+            Vacante(Vacante1, Empresa1, "Desarrollador Backend .NET Jr.", "Empresa de prueba 1", true, ahora, 18000, 24000),
+            Vacante(Vacante2, Empresa2, "Desarrollador Frontend Jr.", "Empresa de prueba 2", true, ahora, 17000, 23000),
+            Vacante(Vacante3, Empresa1, "Administrador de Base de Datos Jr.", "Empresa de prueba 1", false, ahora, 20000, 26000));
 
         // Vacante 1: C# intermedio y SQL basico requeridas; Docker deseable.
         db.VacanteHabilidades.AddRange(
@@ -62,12 +63,16 @@ public static class PostulacionesDbInitializer
     }
 
     private static VacanteReplica Vacante(
-        Guid id, Guid empresa, string titulo, string nombreEmpresa, bool abierta, DateTimeOffset ahora) => new()
+        Guid id, Guid empresa, string titulo, string nombreEmpresa, bool abierta, DateTimeOffset ahora,
+        decimal salarioMin, decimal salarioMax) => new()
     {
         VacanteId = id,
         EmpresaId = empresa,
         Titulo = titulo,
         NombreEmpresa = nombreEmpresa,
+        SalarioMin = salarioMin,
+        SalarioMax = salarioMax,
+        TipoSalario = "Bruto",
         Abierta = abierta,
         ActualizadaEn = ahora,
         VersionEvento = 1

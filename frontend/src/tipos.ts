@@ -49,6 +49,8 @@ export interface InformacionDocumento { tipo: string; nombre: string; tamanio: n
 /** Establece la estructura de datos de Postulacion. */
 export interface Postulacion {
   documentos?: InformacionDocumento[];
+  /** El candidato tiene CV cargado (el reclutador lo puede abrir). */
+  tieneCv?: boolean;
   identificador: string;
   folio: string;
   idVacante: string;
@@ -89,6 +91,8 @@ export interface PerfilUsuario {
   entidadFederativa?: string;
   codigoPostal?: string;
   datosFotografia?: string;
+  /** HU-02.02: tiene CV en PDF cargado en Identidad. */
+  tieneCv?: boolean;
 }
 /** Establece la estructura de datos de NotificacionReclutador. */
 export interface NotificacionReclutador {
