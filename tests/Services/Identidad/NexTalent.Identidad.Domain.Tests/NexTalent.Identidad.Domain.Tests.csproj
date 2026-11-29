@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\Services\Identidad\NexTalent.Identidad.Domain\NexTalent.Identidad.Domain.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Services\Identidad\NexTalent.Identidad.Application\NexTalent.Identidad.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>

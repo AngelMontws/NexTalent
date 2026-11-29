@@ -15,7 +15,14 @@ public static class RolesToken
     };
 }
 
-public sealed record UsuarioAutenticable(Guid Id, string Email, string PasswordHash, string Rol, Guid? EmpresaId);
+public sealed record UsuarioAutenticable(
+    Guid Id,
+    string Email,
+    string PasswordHash,
+    string Rol,
+    Guid? EmpresaId,
+    int IntentosFallidos = 0,
+    DateTime? BloqueadoHasta = null);
 
 public sealed record DatosToken(Guid UsuarioId, string Email, string Rol, Guid? EmpresaId);
 
@@ -33,6 +40,20 @@ public interface IEmisorToken
 {
     /// <exception cref="JwtNoConfiguradoException">Jwt:Key ausente o menor a 32 caracteres.</exception>
     string Emitir(DatosToken datos);
+}
+
+/// <summary>Contador de intentos fallidos y bloqueo temporal (HU-01.03, RN-01).</summary>
+public interface IBloqueoCuentas
+{
+    /// <summary>Intentos en 0 y bloqueado_hasta en NULL.</summary>
+    Task ReiniciarAsync(Guid usuarioId, CancellationToken ct);
+
+    /// <summary>
+    /// Suma un intento fallido (atomico). Al llegar a <see cref="PoliticaBloqueo.MaximoIntentos"/> fija
+    /// bloqueado_hasta = ahoraUtc + 15 min y solicita el aviso por correo.
+    /// </summary>
+    /// <returns>true si este fallo activo el bloqueo.</returns>
+    Task<bool> RegistrarFalloAsync(Guid usuarioId, string email, DateTime ahoraUtc, CancellationToken ct);
 }
 
 public sealed class JwtNoConfiguradoException()
