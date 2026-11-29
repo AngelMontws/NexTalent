@@ -156,6 +156,7 @@ public static class DependencyInjection
         x.AddConsumer<EstatusCambiadoConsumidor>();
         x.AddConsumer<VacanteCerradaNotificacionesConsumidor>();
         x.AddConsumer<EmpresaVerificadaNotificacionesConsumidor>();
+        x.AddConsumer<CuentaBloqueadaConsumidor>();
     }
 
     public static void Configurar(DbContextOptionsBuilder opciones, string conexion) =>

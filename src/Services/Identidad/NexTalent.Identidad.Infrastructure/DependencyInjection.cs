@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddSingleton<IEmisorToken>(sp => new EmisorTokenJwt(
             sp.GetRequiredService<IConfiguration>(),
             sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped<IBloqueoCuentas, BloqueoCuentasRepositorio>();
         services.AddScoped<ServicioLogin>();
         return services;
     }
