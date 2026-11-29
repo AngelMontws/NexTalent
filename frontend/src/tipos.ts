@@ -109,6 +109,8 @@ export interface NotificacionReclutador {
   leida: boolean;
   /** Solo en avisos «vacante por vencer» (HU-03.03): fecha en que caduca. */
   venceEn?: string;
+  /** Solo en avisos de moderación (HU-08.03): qué decidió el administrador. */
+  moderacion?: 'Aprobada' | 'Rechazada';
 }
 /** Establece la estructura de datos de PreferenciasReclutador. */
 export interface PreferenciasReclutador {

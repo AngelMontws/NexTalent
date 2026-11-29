@@ -28,4 +28,15 @@ public sealed class OpcionesSmtpTests
         Assert.Equal("a@gmail.com", o.Remitente);
         Assert.Equal("NexTalent", o.NombreRemitente);
     }
+
+    [Theory]
+    [InlineData("reclutador1@empresa1.mx", true)]
+    [InlineData("candidato1@nextalent.mx", true)]
+    [InlineData("alguien@EJEMPLO.com", true)]
+    [InlineData("persona@gmail.com", false)]
+    public void CuentasSembradas_SeSimulanEnLugarDeRebotar(string email, bool simulado)
+    {
+        var o = OpcionesSmtp.Leer(Config(("Host", "smtp.gmail.com"), ("User", "a@gmail.com"), ("Password", "x")));
+        Assert.Equal(simulado, o!.EsSimulado(email));
+    }
 }

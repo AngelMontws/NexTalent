@@ -36,7 +36,7 @@ docker cp Database/Scripts/02_Objetos_Extra.sql nextalent-sqlserver:/tmp/02_Obje
 docker exec nextalent-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -I -b -d NexTalentDb -i /tmp/02_Objetos_Extra.sql
 ```
 
-Se puede repetir sin error.
+Se puede repetir sin error. **Vuelve a correrlo después de cada `git pull` que cambie ese archivo**: por ejemplo, #93 agregó `sp_ContarFiltrosVacantes` y sin él la búsqueda responde 500.
 
 Abre **`http://localhost:5173`**. Comprobación rápida del backend (en PowerShell usa `curl.exe`):
 
@@ -53,7 +53,7 @@ Las siembra cada servicio al arrancar en `Development`. Contraseña de todas: `N
 
 | Correo | Rol | Notas |
 |---|---|---|
-| `admin@nextalent.mx` | Administrador | Verifica empresas y modera habilidades propuestas |
+| `admin@nextalent.mx` | Administrador | Verifica empresas, modera habilidades propuestas y vacantes reportadas |
 | `reclutador1@empresa1.mx` | Reclutador | Laura Mendoza · Empresa de prueba 1 (verificada) |
 | `reclutador2@empresa2.mx` | Reclutador | Carlos Ramírez · Empresa de prueba 2 (verificada) |
 | `candidato1@nextalent.mx` | Candidato | Ana Sofía López · WhatsApp vinculado |
@@ -78,7 +78,7 @@ Cuatro microservicios .NET 10 con Clean Architecture (`Api`, `Application`, `Dom
 | Servicio | Responsable | Qué hace |
 |---|---|---|
 | Identidad | Backend 1 | Registro y login con JWT, bloqueo tras 5 intentos, perfil del candidato con CURP y domicilio, CV en PDF, registro y verificación de empresas |
-| Vacantes y Búsqueda | Backend 1 | Publicar con salario obligatorio, búsqueda de texto completo, catálogo y propuestas de habilidades, caducidad a 30 días con aviso el día 27, renovar y cerrar |
+| Vacantes y Búsqueda | Backend 1 | Publicar con salario obligatorio, búsqueda de texto completo, catálogo y propuestas de habilidades, caducidad a 30 días con aviso el día 27, renovar y cerrar, reportes de vacantes (3 reportes la ocultan) y moderación con bitácora |
 | Postulaciones | Backend 2 | Postular con folio, máquina de estados, tablero del reclutador, historial, índice de respuesta de la empresa y estatus en tiempo real (SignalR) |
 | Notificaciones | Backend 2 | Bandeja web, WhatsApp (vinculación, avisos de estatus, alertas con botón «Postularme»), correo de respaldo, recordatorio a 10 días hábiles y reintentos |
 | Frontend | Frontend | React 18 + Vite + TypeScript + Tailwind, servido por nginx en Docker |
@@ -99,7 +99,7 @@ Todo el tráfico externo entra por el gateway en `http://localhost:5000`. El con
 | `/api/postulaciones/**`, `/hubs/estatus/**` (SignalR) | Postulaciones |
 | `/api/notificaciones/**`, `/whatsapp/**` (webhook, vinculación y simulador) | Notificaciones |
 
-Cada servicio valida el JWT por su cuenta; el gateway solo enruta.
+El gateway valida el JWT y aplica una política por ruta: `Autenticado`, `Candidato`, `Reclutador`, `Administrador` o `CandidatoOReclutador`. Las rutas públicas son la búsqueda y el detalle de vacantes, el catálogo de habilidades, login, registro, verificación de correo y el webhook de WhatsApp. Un rol equivocado recibe 403 y una petición sin token, 401. Además, cada servicio vuelve a validar el token y sus propias reglas.
 
 ## Puertos
 

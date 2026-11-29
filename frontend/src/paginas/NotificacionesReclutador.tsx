@@ -18,7 +18,14 @@ export default function NotificacionesReclutador({ alConfigurar: alConfigurar }:
   const actual = notificacionesReclutador.find(elemento => elemento.identificador === seleccionadas) || notificacionesReclutador[0];
   /** Ejecuta la operación mensaje dentro del frontend. */
   // Texto del Manual de Identidad (07 · Mensajes y notificaciones): sin datos personales del candidato.
-  const mensaje = (elemento: NotificacionReclutador) => elemento.venceEn
+  const mensaje = (elemento: NotificacionReclutador) => elemento.moderacion
+    ? (elemento.moderacion === 'Aprobada'
+      ? `NexTalent | Vacante revisada
+Revisamos los reportes de «${elemento.tituloVacante}» y sigue publicada.`
+      : `NexTalent | Vacante cerrada por moderación
+«${elemento.tituloVacante}» recibió reportes y un administrador la cerró.
+Te enviamos el motivo por correo.`)
+    : elemento.venceEn
     ? `NexTalent | Vacante por vencer
 Tu vacante «${elemento.tituloVacante}» vence el ${new Date(elemento.venceEn).toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' })}.
 Renuévala 30 días más desde «Publicar vacante» o se cerrará sola.`

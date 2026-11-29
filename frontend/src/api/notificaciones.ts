@@ -14,7 +14,12 @@ interface AvisoWeb {
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', timeZone: 'America/Mexico_City' });
 
-const aPantalla = (a: AvisoWeb): NotificacionReclutador => a.tipo === 'VacantePorVencer' ? ({
+const aPantalla = (a: AvisoWeb): NotificacionReclutador => a.tipo.startsWith('VacanteModerada:') ? ({
+  // HU-08.03: un administrador revisó los reportes de la vacante. El motivo llega por correo.
+  identificador: a.id, candidato: a.tipo.endsWith('Aprobada') ? 'Tu vacante pasó la revisión' : 'Tu vacante fue cerrada por moderación',
+  tituloVacante: a.tituloVacante ?? 'Vacante', empresa: a.nombreEmpresa ?? '', folio: 'Moderación',
+  fechaCreacion: a.creadaEn, leida: a.leidaEn !== null, moderacion: a.tipo.endsWith('Aprobada') ? 'Aprobada' : 'Rechazada'
+}) : a.tipo === 'VacantePorVencer' ? ({
   // HU-03.03: Vacantes avisa 3 días antes de que caduque para que el reclutador la renueve.
   identificador: a.id, candidato: 'Tu vacante está por vencer', tituloVacante: a.tituloVacante ?? 'Vacante',
   empresa: a.nombreEmpresa ?? '', folio: a.venceEn ? `Vence ${fecha(a.venceEn)}` : 'Por vencer',

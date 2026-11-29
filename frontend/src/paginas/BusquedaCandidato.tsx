@@ -13,6 +13,7 @@ import type { Vacante, ModalidadVacante, JornadaVacante } from '../tipos';
 import { AvatarIniciales, TarjetaVacante, TituloPantalla, EmpresaVerificada } from '../componentes/ComponentesUI';
 import VentanaModal from '../componentes/VentanaModal';
 import SeccionCv from '../componentes/SeccionCv';
+import ReportarVacante from '../componentes/ReportarVacante';
 
 /** Establece la estructura de datos de FiltrosBusqueda. */
 interface FiltrosBusqueda { modalidad: ModalidadVacante | ''; ubicacion: string; salarioMinimo: number; jornada: JornadaVacante | ''; habilidades: string[]; }
@@ -70,6 +71,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
       <div className="mt-4 flex flex-wrap gap-2"><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><MapPin size={13} />{vacante.ubicacion}</span><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{vacante.modalidad}</span><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{vacante.jornada}</span></div>
       <button type="button" disabled={postulacionExistente} className="boton-principal mt-5 w-full" onClick={alPostular}>{postulacionExistente ? <><CheckCircle2 size={17} /> Ya te postulaste</> : <><BriefcaseBusiness size={17} /> Postularme ahora <ArrowRight size={16} /></>}</button>
       <p className="mt-2 text-center text-xs text-slate-400">Puedes subir tu CV en PDF al confirmar o desde «Mi cuenta»</p>
+      <ReportarVacante idVacante={vacante.identificador} titulo={vacante.titulo} />
     </div>
     <div className="max-h-none space-y-6 p-5 dark:text-slate-200 sm:p-6 2xl:max-h-[calc(100vh-520px)] 2xl:min-h-[280px] 2xl:overflow-auto">
       <section><h3 className="text-sm font-bold">Sobre esta oportunidad</h3><p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{vacante.descripcion}</p></section>

@@ -183,6 +183,7 @@ public static class DependencyInjection
         x.AddConsumer<CuentaBloqueadaConsumidor>();
         x.AddConsumer<VacantePorVencerConsumidor>();
         x.AddConsumer<VerificacionCorreoConsumidor>();
+        x.AddConsumer<VacanteModeradaConsumidor>();
     }
 
     public static void Configurar(DbContextOptionsBuilder opciones, string conexion) =>
