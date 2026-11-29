@@ -301,6 +301,172 @@ public sealed class VacantesController(
 
         return vacante is null ? NotFound() : Ok(vacante);
     }
+    /// <summary>HU-03.03 c3: extiende expira_en + 30 dias, reinicia el aviso y publica VacantePublicada.</summary>
+    [HttpPost("{id:guid}/renovar")]
+    [Authorize]
+    public async Task<IActionResult> Renovar(Guid id, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("sub"), out var reclutadorId) || reclutadorId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
+
+        var permiso = ReglasPublicacionVacante.ValidarClaims(
+            User.FindFirstValue("role"),
+            User.FindFirstValue("empresa_id"),
+            User.FindFirstValue("reclutador_aprobado"),
+            out var empresaId);
+
+        if (permiso == ResultadoPermisoPublicacion.SinPermisoRolOEmpresa)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        if (permiso == ResultadoPermisoPublicacion.ReclutadorNoAprobado)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Tu cuenta de reclutador aun no esta aprobada por tu empresa.");
+        }
+
+        if (servicios.GetService<IPublishEndpoint>() is not { } bus)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Mensajeria no configurada.");
+        }
+
+        var vacante = await db.Vacantes
+            .Include(v => v.Empresa)
+            .Include(v => v.Habilidades)
+                .ThenInclude(h => h.Habilidad)
+            .FirstOrDefaultAsync(v => v.Id == id, ct);
+
+        if (vacante is null)
+        {
+            return NotFound();
+        }
+
+        if (vacante.EmpresaId != empresaId)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Esta vacante pertenece a otra empresa.");
+        }
+
+        if (!vacante.Empresa.Verificada)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden,
+                title: "Tu empresa aun no esta verificada: no puedes renovar vacantes.");
+        }
+
+        if (!ReglasVigenciaVacante.PuedeRenovar(vacante.Estado))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: $"No se puede renovar una vacante en estado '{vacante.Estado}'.");
+        }
+
+        var ahora = reloj.GetUtcNow();
+        ahora = new DateTimeOffset(ahora.Ticks - (ahora.Ticks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+        var nuevaExpiracionUtc = ReglasVigenciaVacante.CalcularNuevaExpiracion(vacante.ExpiraEn, ahora.UtcDateTime);
+
+        vacante.Estado = "Publicada";
+        vacante.PublicadaEn ??= ahora.UtcDateTime;
+        vacante.ExpiraEn = nuevaExpiracionUtc;
+        vacante.Recordatorio27dEnviado = false;
+        vacante.VersionEvento++;
+
+        var publicadaDto = new DateTimeOffset(DateTime.SpecifyKind(vacante.PublicadaEn.Value, DateTimeKind.Utc));
+        var expiraDto = new DateTimeOffset(DateTime.SpecifyKind(nuevaExpiracionUtc, DateTimeKind.Utc));
+
+        await bus.Publish(new VacantePublicada(
+            Guid.CreateVersion7(),
+            ahora,
+            vacante.Id,
+            vacante.EmpresaId,
+            vacante.Empresa.Nombre,
+            vacante.Titulo,
+            vacante.ReclutadorId,
+            vacante.SalarioMin,
+            vacante.SalarioMax,
+            vacante.TipoSalario,
+            publicadaDto,
+            expiraDto,
+            [.. vacante.Habilidades.Select(h => new HabilidadDeVacante(h.HabilidadId, NombreNivel(h.Nivel), h.EsRequerida))],
+            vacante.VersionEvento), ct);
+
+        await db.SaveChangesAsync(ct);
+
+        var catalogo = vacante.Habilidades.ToDictionary(h => h.HabilidadId, h => h.Habilidad.Nombre);
+        return Ok(Mapear(vacante, vacante.Empresa.Nombre, catalogo));
+    }
+
+    /// <summary>HU-03.03: cierre manual de vacante; publica VacanteCerrada con Causa = Manual.</summary>
+    [HttpPost("{id:guid}/cerrar")]
+    [Authorize]
+    public async Task<IActionResult> Cerrar(Guid id, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("sub"), out var reclutadorId) || reclutadorId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
+
+        var permiso = ReglasPublicacionVacante.ValidarClaims(
+            User.FindFirstValue("role"),
+            User.FindFirstValue("empresa_id"),
+            User.FindFirstValue("reclutador_aprobado"),
+            out var empresaId);
+
+        if (permiso == ResultadoPermisoPublicacion.SinPermisoRolOEmpresa)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        if (permiso == ResultadoPermisoPublicacion.ReclutadorNoAprobado)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Tu cuenta de reclutador aun no esta aprobada por tu empresa.");
+        }
+
+        if (servicios.GetService<IPublishEndpoint>() is not { } bus)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Mensajeria no configurada.");
+        }
+
+        var vacante = await db.Vacantes.FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (vacante is null)
+        {
+            return NotFound();
+        }
+
+        if (vacante.EmpresaId != empresaId)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Esta vacante pertenece a otra empresa.");
+        }
+
+        if (!ReglasVigenciaVacante.PuedeCerrar(vacante.Estado))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: $"La vacante ya se encuentra en estado '{vacante.Estado}'.");
+        }
+
+        var ahora = reloj.GetUtcNow();
+        ahora = new DateTimeOffset(ahora.Ticks - (ahora.Ticks % TimeSpan.TicksPerSecond), TimeSpan.Zero);
+
+        vacante.Estado = "Cerrada";
+        vacante.VersionEvento++;
+
+        await bus.Publish(new VacanteCerrada(
+            Guid.CreateVersion7(),
+            ahora,
+            vacante.Id,
+            vacante.EmpresaId,
+            vacante.Titulo,
+            CausasCierre.Manual,
+            ahora,
+            vacante.VersionEvento), ct);
+
+        await db.SaveChangesAsync(ct);
+
+        return Ok(new { vacante.Id, vacante.Estado, vacante.VersionEvento });
+    }
 
     private static bool TryLeerHabilidades(string[]? entrada, out List<FiltroHabilidad> filtros)
     {

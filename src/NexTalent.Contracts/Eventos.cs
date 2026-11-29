@@ -138,3 +138,12 @@ public sealed record IndiceRespuestaActualizado(
     decimal IndiceRespuestaPct,
     int TotalPostulaciones,
     int PostulacionesRespondidas);
+    /// <summary>Vacantes la publica a los 27 dias de vigencia (3 dias antes de caducar) para avisar al reclutador.</summary>
+public sealed record VacantePorVencer(
+    Guid EventoId,
+    DateTimeOffset OcurridoEn,
+    Guid VacanteId,
+    Guid EmpresaId,
+    Guid ReclutadorId,
+    string Titulo,
+    DateTimeOffset ExpiraEn);
