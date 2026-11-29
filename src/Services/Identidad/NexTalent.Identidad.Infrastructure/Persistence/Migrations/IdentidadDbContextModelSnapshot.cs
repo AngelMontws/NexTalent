@@ -661,6 +661,12 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2(0)")
                         .HasColumnName("whatsapp_opt_in_fecha");
 
+                    b.Property<long>("WhatsappVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("whatsapp_version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")

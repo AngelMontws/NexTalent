@@ -331,3 +331,177 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE TABLE [identidad].[InboxState] (
+        [Id] bigint NOT NULL IDENTITY,
+        [MessageId] uniqueidentifier NOT NULL,
+        [ConsumerId] uniqueidentifier NOT NULL,
+        [LockId] uniqueidentifier NOT NULL,
+        [RowVersion] rowversion NULL,
+        [Received] datetime2 NOT NULL,
+        [ReceiveCount] int NOT NULL,
+        [ExpirationTime] datetime2 NULL,
+        [Consumed] datetime2 NULL,
+        [Delivered] datetime2 NULL,
+        [LastSequenceNumber] bigint NULL,
+        CONSTRAINT [PK_InboxState] PRIMARY KEY ([Id]),
+        CONSTRAINT [AK_InboxState_MessageId_ConsumerId] UNIQUE ([MessageId], [ConsumerId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE TABLE [identidad].[OutboxState] (
+        [OutboxId] uniqueidentifier NOT NULL,
+        [LockId] uniqueidentifier NOT NULL,
+        [RowVersion] rowversion NULL,
+        [Created] datetime2 NOT NULL,
+        [Delivered] datetime2 NULL,
+        [LastSequenceNumber] bigint NULL,
+        CONSTRAINT [PK_OutboxState] PRIMARY KEY ([OutboxId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE TABLE [identidad].[OutboxMessage] (
+        [SequenceNumber] bigint NOT NULL IDENTITY,
+        [EnqueueTime] datetime2 NULL,
+        [SentTime] datetime2 NOT NULL,
+        [Headers] nvarchar(max) NULL,
+        [Properties] nvarchar(max) NULL,
+        [InboxMessageId] uniqueidentifier NULL,
+        [InboxConsumerId] uniqueidentifier NULL,
+        [OutboxId] uniqueidentifier NULL,
+        [MessageId] uniqueidentifier NOT NULL,
+        [ContentType] nvarchar(256) NOT NULL,
+        [MessageType] nvarchar(max) NOT NULL,
+        [Body] nvarchar(max) NOT NULL,
+        [ConversationId] uniqueidentifier NULL,
+        [CorrelationId] uniqueidentifier NULL,
+        [InitiatorId] uniqueidentifier NULL,
+        [RequestId] uniqueidentifier NULL,
+        [SourceAddress] nvarchar(256) NULL,
+        [DestinationAddress] nvarchar(256) NULL,
+        [ResponseAddress] nvarchar(256) NULL,
+        [FaultAddress] nvarchar(256) NULL,
+        [ExpirationTime] datetime2 NULL,
+        CONSTRAINT [PK_OutboxMessage] PRIMARY KEY ([SequenceNumber]),
+        CONSTRAINT [FK_OutboxMessage_InboxState_InboxMessageId_InboxConsumerId] FOREIGN KEY ([InboxMessageId], [InboxConsumerId]) REFERENCES [identidad].[InboxState] ([MessageId], [ConsumerId]),
+        CONSTRAINT [FK_OutboxMessage_OutboxState_OutboxId] FOREIGN KEY ([OutboxId]) REFERENCES [identidad].[OutboxState] ([OutboxId])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE INDEX [IX_InboxState_Delivered] ON [identidad].[InboxState] ([Delivered]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE INDEX [IX_OutboxMessage_EnqueueTime] ON [identidad].[OutboxMessage] ([EnqueueTime]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE INDEX [IX_OutboxMessage_ExpirationTime] ON [identidad].[OutboxMessage] ([ExpirationTime]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_OutboxMessage_InboxMessageId_InboxConsumerId_SequenceNumber] ON [identidad].[OutboxMessage] ([InboxMessageId], [InboxConsumerId], [SequenceNumber]) WHERE [InboxMessageId] IS NOT NULL AND [InboxConsumerId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_OutboxMessage_OutboxId_SequenceNumber] ON [identidad].[OutboxMessage] ([OutboxId], [SequenceNumber]) WHERE [OutboxId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    CREATE INDEX [IX_OutboxState_Created] ON [identidad].[OutboxState] ([Created]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128025501_Registro_Outbox_Identidad'
+)
+BEGIN
+    INSERT INTO [identidad].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128025501_Registro_Outbox_Identidad', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128191732_PerfilCandidato_VersionYOutbox'
+)
+BEGIN
+    ALTER TABLE [identidad].[candidato] ADD [version_perfil] bigint NOT NULL DEFAULT CAST(0 AS bigint);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261128191732_PerfilCandidato_VersionYOutbox'
+)
+BEGIN
+    INSERT INTO [identidad].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261128191732_PerfilCandidato_VersionYOutbox', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261129052612_AgregaWhatsappVersion_Identidad'
+)
+BEGIN
+    ALTER TABLE [identidad].[usuario] ADD [whatsapp_version] bigint NOT NULL DEFAULT CAST(0 AS bigint);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261129052612_AgregaWhatsappVersion_Identidad'
+)
+BEGIN
+    INSERT INTO [identidad].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261129052612_AgregaWhatsappVersion_Identidad', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

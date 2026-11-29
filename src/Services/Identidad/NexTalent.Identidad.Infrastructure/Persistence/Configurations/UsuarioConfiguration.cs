@@ -22,6 +22,7 @@ public sealed class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
         b.Property(x => x.Rol).HasColumnName("rol").HasColumnType("varchar(20)").IsRequired();
         b.Property(x => x.WhatsappOptIn).HasColumnName("whatsapp_opt_in").HasDefaultValue(false);
         b.Property(x => x.WhatsappOptInFecha).HasColumnName("whatsapp_opt_in_fecha").HasColumnType("datetime2(0)");
+        b.Property(x => x.WhatsappVersion).HasColumnName("whatsapp_version").HasDefaultValue(0L);
         b.Property(x => x.AvisoPrivacidadVersion).HasColumnName("aviso_privacidad_version").HasColumnType("varchar(20)").IsRequired();
         b.Property(x => x.AvisoPrivacidadAceptadoEn).HasColumnName("aviso_privacidad_aceptado_en").HasColumnType("datetime2(0)");
         b.Property(x => x.EmailVerificado).HasColumnName("email_verificado").HasDefaultValue(false);

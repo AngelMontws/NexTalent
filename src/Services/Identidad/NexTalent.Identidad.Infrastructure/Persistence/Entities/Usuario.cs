@@ -9,6 +9,7 @@ public sealed class Usuario
     public string Rol { get; set; } = null!;
     public bool WhatsappOptIn { get; set; }
     public DateTime? WhatsappOptInFecha { get; set; }
+    public long WhatsappVersion { get; set; }
     public string AvisoPrivacidadVersion { get; set; } = null!;
     public DateTime AvisoPrivacidadAceptadoEn { get; set; }
     public bool EmailVerificado { get; set; }
