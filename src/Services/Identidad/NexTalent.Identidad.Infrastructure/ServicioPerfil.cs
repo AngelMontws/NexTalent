@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NexTalent.Contracts;
 using NexTalent.Identidad.Application;
+using NexTalent.Identidad.Domain;
 using NexTalent.Identidad.Infrastructure.Persistence;
 using NexTalent.Identidad.Infrastructure.Persistence.Entities;
 
@@ -77,6 +78,20 @@ public sealed class ServicioPerfil(
             });
         }
 
+        var tieneNombre = !string.IsNullOrWhiteSpace(candidato.Nombres)
+            && !string.IsNullOrWhiteSpace(candidato.ApellidoPaterno);
+        var tieneContacto = !string.IsNullOrWhiteSpace(usuario.Email)
+            || !string.IsNullOrWhiteSpace(usuario.TelefonoWhatsapp);
+
+        candidato.CompletitudPct = ReglasCompletitudPerfil.Calcular(
+            tieneNombre,
+            tieneContacto,
+            candidato.Ocupacion,
+            candidato.Ubicacion,
+            candidato.SalarioEsperado,
+            candidato.ModalidadPreferida,
+            datos.Habilidades.Count);
+
         candidato.VersionPerfil++;
 
         await bus.Publish(new PerfilHabilidadesActualizado(
@@ -84,8 +99,8 @@ public sealed class ServicioPerfil(
             reloj.GetUtcNow(),
             usuarioId,
             [.. datos.Habilidades.Select(h => new HabilidadDePerfil(h.HabilidadId, NombreNivel(h.Nivel)))],
-            !string.IsNullOrWhiteSpace(candidato.Nombres) && !string.IsNullOrWhiteSpace(candidato.ApellidoPaterno),
-            !string.IsNullOrWhiteSpace(usuario.Email) || !string.IsNullOrWhiteSpace(usuario.TelefonoWhatsapp),
+            tieneNombre,
+            tieneContacto,
             candidato.VersionPerfil), ct);
 
         try
