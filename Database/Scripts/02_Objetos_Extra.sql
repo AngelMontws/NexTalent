@@ -123,6 +123,348 @@ GO
 /* ==========================================================================================
  * 3. TVP Y PROCEDIMIENTO ALMACENADO vacantes.sp_BuscarVacantes (RNF-01 + DAPPER)
  * ========================================================================================== */
+/* ==========================================================================================
+ * 3.1 PROCEDIMIENTO DE CONTEO POR OPCION DE FILTRO (HU-04.02 c1 / CDA-04.2)
+ *     Excluye vacantes cerradas/caducadas y evalua @salario_min contra salario_max.
+ * ========================================================================================== */
+IF OBJECT_ID(N'[vacantes].[vacante]', N'U') IS NOT NULL
+   AND OBJECTPROPERTY(OBJECT_ID(N'[vacantes].[vacante]'), 'TableHasFulltextIndex') = 1
+BEGIN
+    EXEC(N'
+CREATE OR ALTER PROCEDURE [vacantes].[sp_ContarFiltrosVacantes]
+    @texto nvarchar(200) = NULL,
+    @salario_min decimal(12,2) = NULL,
+    @modalidad varchar(20) = NULL,
+    @ubicacion nvarchar(120) = NULL,
+    @jornada varchar(30) = NULL,
+    @habilidades [vacantes].[FiltroHabilidadTipo] READONLY
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @ahora datetime2(0) = SYSUTCDATETIME();
+    DECLARE @total_habilidades int = (SELECT COUNT(*) FROM @habilidades);
+    DECLARE @texto_limpio nvarchar(200) = NULLIF(LTRIM(RTRIM(REPLACE(@texto, N''"'', N''''))), N'''');
+    DECLARE @fts_query nvarchar(250) = CASE
+        WHEN @texto_limpio IS NULL THEN NULL
+        ELSE N''"'' + @texto_limpio + N''*"''
+    END;
+
+    -- 1. Modalidades (aplica todos los filtros excepto @modalidad)
+    SELECT
+        v.[modalidad] AS [Valor],
+        COUNT(*) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@jornada IS NULL OR v.[jornada] = @jornada)
+      AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+      AND (@fts_query IS NULL OR CONTAINS((v.[titulo], v.[descripcion]), @fts_query, LANGUAGE 3082))
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY v.[modalidad]
+    ORDER BY [Total] DESC, v.[modalidad] ASC;
+
+    -- 2. Jornadas (aplica todos los filtros excepto @jornada)
+    SELECT
+        v.[jornada] AS [Valor],
+        COUNT(*) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+      AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+      AND (@fts_query IS NULL OR CONTAINS((v.[titulo], v.[descripcion]), @fts_query, LANGUAGE 3082))
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY v.[jornada]
+    ORDER BY [Total] DESC, v.[jornada] ASC;
+
+    -- 3. Ubicaciones (aplica todos los filtros excepto @ubicacion)
+    SELECT
+        v.[ubicacion] AS [Valor],
+        COUNT(*) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+      AND (@jornada IS NULL OR v.[jornada] = @jornada)
+      AND (@fts_query IS NULL OR CONTAINS((v.[titulo], v.[descripcion]), @fts_query, LANGUAGE 3082))
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY v.[ubicacion]
+    ORDER BY [Total] DESC, v.[ubicacion] ASC;
+
+    -- 4. Habilidades aprobadas presentes en vacantes que cumplen los filtros activos
+    SELECT
+        h.[id] AS [HabilidadId],
+        h.[nombre] AS [Nombre],
+        h.[categoria] AS [Categoria],
+        COUNT(DISTINCT v.[id]) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    INNER JOIN [vacantes].[vacante_habilidad] AS vh_item
+        ON vh_item.[vacante_id] = v.[id]
+    INNER JOIN [vacantes].[habilidad] AS h
+        ON h.[id] = vh_item.[habilidad_id]
+       AND h.[estado_aprobacion] = ''Aprobada''
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+      AND (@jornada IS NULL OR v.[jornada] = @jornada)
+      AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+      AND (@fts_query IS NULL OR CONTAINS((v.[titulo], v.[descripcion]), @fts_query, LANGUAGE 3082))
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY h.[id], h.[nombre], h.[categoria]
+    ORDER BY [Total] DESC, h.[nombre] ASC;
+
+    -- 5. Tramos de salario minimo (evaluados contra salario_max; sin aplicar @salario_min)
+    SELECT
+        CAST(t.[SalarioMinimo] AS decimal(12,2)) AS [SalarioMinimo],
+        COUNT(v.[id]) AS [Total]
+    FROM (VALUES (10000), (15000), (20000), (25000), (30000), (40000)) AS t([SalarioMinimo])
+    INNER JOIN [vacantes].[vacante] AS v
+        ON v.[estado] = ''Publicada''
+       AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+       AND v.[salario_max] >= t.[SalarioMinimo]
+       AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+       AND (@jornada IS NULL OR v.[jornada] = @jornada)
+       AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+       AND (@fts_query IS NULL OR CONTAINS((v.[titulo], v.[descripcion]), @fts_query, LANGUAGE 3082))
+       AND (
+           @total_habilidades = 0
+           OR (
+               SELECT COUNT(*)
+               FROM @habilidades AS fh
+               INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                   ON vh.[vacante_id] = v.[id]
+                  AND vh.[habilidad_id] = fh.[habilidad_id]
+               WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+           ) = @total_habilidades
+       )
+    GROUP BY t.[SalarioMinimo]
+    HAVING COUNT(v.[id]) > 0
+    ORDER BY t.[SalarioMinimo] ASC;
+END;
+');
+END
+ELSE IF OBJECT_ID(N'[vacantes].[vacante]', N'U') IS NOT NULL
+BEGIN
+    EXEC(N'
+CREATE OR ALTER PROCEDURE [vacantes].[sp_ContarFiltrosVacantes]
+    @texto nvarchar(200) = NULL,
+    @salario_min decimal(12,2) = NULL,
+    @modalidad varchar(20) = NULL,
+    @ubicacion nvarchar(120) = NULL,
+    @jornada varchar(30) = NULL,
+    @habilidades [vacantes].[FiltroHabilidadTipo] READONLY
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @ahora datetime2(0) = SYSUTCDATETIME();
+    DECLARE @total_habilidades int = (SELECT COUNT(*) FROM @habilidades);
+    DECLARE @texto_limpio nvarchar(200) = NULLIF(LTRIM(RTRIM(@texto)), N'''');
+
+    -- 1. Modalidades
+    SELECT
+        v.[modalidad] AS [Valor],
+        COUNT(*) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@jornada IS NULL OR v.[jornada] = @jornada)
+      AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+      AND (
+          @texto_limpio IS NULL
+          OR v.[titulo] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+          OR v.[descripcion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+      )
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY v.[modalidad]
+    ORDER BY [Total] DESC, v.[modalidad] ASC;
+
+    -- 2. Jornadas
+    SELECT
+        v.[jornada] AS [Valor],
+        COUNT(*) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+      AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+      AND (
+          @texto_limpio IS NULL
+          OR v.[titulo] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+          OR v.[descripcion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+      )
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY v.[jornada]
+    ORDER BY [Total] DESC, v.[jornada] ASC;
+
+    -- 3. Ubicaciones
+    SELECT
+        v.[ubicacion] AS [Valor],
+        COUNT(*) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+      AND (@jornada IS NULL OR v.[jornada] = @jornada)
+      AND (
+          @texto_limpio IS NULL
+          OR v.[titulo] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+          OR v.[descripcion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+      )
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY v.[ubicacion]
+    ORDER BY [Total] DESC, v.[ubicacion] ASC;
+
+    -- 4. Habilidades aprobadas
+    SELECT
+        h.[id] AS [HabilidadId],
+        h.[nombre] AS [Nombre],
+        h.[categoria] AS [Categoria],
+        COUNT(DISTINCT v.[id]) AS [Total]
+    FROM [vacantes].[vacante] AS v
+    INNER JOIN [vacantes].[vacante_habilidad] AS vh_item
+        ON vh_item.[vacante_id] = v.[id]
+    INNER JOIN [vacantes].[habilidad] AS h
+        ON h.[id] = vh_item.[habilidad_id]
+       AND h.[estado_aprobacion] = ''Aprobada''
+    WHERE v.[estado] = ''Publicada''
+      AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+      AND (@salario_min IS NULL OR v.[salario_max] >= @salario_min)
+      AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+      AND (@jornada IS NULL OR v.[jornada] = @jornada)
+      AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+      AND (
+          @texto_limpio IS NULL
+          OR v.[titulo] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+          OR v.[descripcion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+      )
+      AND (
+          @total_habilidades = 0
+          OR (
+              SELECT COUNT(*)
+              FROM @habilidades AS fh
+              INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                  ON vh.[vacante_id] = v.[id]
+                 AND vh.[habilidad_id] = fh.[habilidad_id]
+              WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+          ) = @total_habilidades
+      )
+    GROUP BY h.[id], h.[nombre], h.[categoria]
+    ORDER BY [Total] DESC, h.[nombre] ASC;
+
+    -- 5. Tramos de salario minimo (contra salario_max)
+    SELECT
+        CAST(t.[SalarioMinimo] AS decimal(12,2)) AS [SalarioMinimo],
+        COUNT(v.[id]) AS [Total]
+    FROM (VALUES (10000), (15000), (20000), (25000), (30000), (40000)) AS t([SalarioMinimo])
+    INNER JOIN [vacantes].[vacante] AS v
+        ON v.[estado] = ''Publicada''
+       AND (v.[expira_en] IS NULL OR v.[expira_en] > @ahora)
+       AND v.[salario_max] >= t.[SalarioMinimo]
+       AND (@modalidad IS NULL OR v.[modalidad] = @modalidad)
+       AND (@jornada IS NULL OR v.[jornada] = @jornada)
+       AND (@ubicacion IS NULL OR v.[ubicacion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @ubicacion + N''%'')
+       AND (
+           @texto_limpio IS NULL
+           OR v.[titulo] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+           OR v.[descripcion] COLLATE Latin1_General_CI_AI LIKE N''%'' + @texto_limpio + N''%''
+       )
+       AND (
+           @total_habilidades = 0
+           OR (
+               SELECT COUNT(*)
+               FROM @habilidades AS fh
+               INNER JOIN [vacantes].[vacante_habilidad] AS vh
+                   ON vh.[vacante_id] = v.[id]
+                  AND vh.[habilidad_id] = fh.[habilidad_id]
+               WHERE fh.[nivel_minimo] IS NULL OR vh.[nivel] >= fh.[nivel_minimo]
+           ) = @total_habilidades
+       )
+    GROUP BY t.[SalarioMinimo]
+    HAVING COUNT(v.[id]) > 0
+    ORDER BY t.[SalarioMinimo] ASC;
+END;
+');
+END;
+GO
 IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NULL
 BEGIN
     CREATE TYPE [vacantes].[FiltroHabilidadTipo] AS TABLE
@@ -451,6 +793,8 @@ IF OBJECT_ID(N'[identidad].[bitacora_moderacion_empresa]', N'U') IS NOT NULL
 GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[vacantes] TO [svc_vacantes];
 IF OBJECT_ID(N'[vacantes].[sp_BuscarVacantes]', N'P') IS NOT NULL
     GRANT EXECUTE ON OBJECT::[vacantes].[sp_BuscarVacantes] TO [svc_vacantes];
+IF OBJECT_ID(N'[vacantes].[sp_ContarFiltrosVacantes]', N'P') IS NOT NULL
+    GRANT EXECUTE ON OBJECT::[vacantes].[sp_ContarFiltrosVacantes] TO [svc_vacantes];
 IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NOT NULL
     GRANT EXECUTE ON TYPE::[vacantes].[FiltroHabilidadTipo] TO [svc_vacantes];
 IF OBJECT_ID(N'[vacantes].[bitacora_moderacion]', N'U') IS NOT NULL

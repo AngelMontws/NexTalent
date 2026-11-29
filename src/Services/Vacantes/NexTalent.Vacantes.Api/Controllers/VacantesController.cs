@@ -38,7 +38,11 @@ public sealed record ReporteVacanteDto(
 public sealed record HabilidadVacanteDto(Guid HabilidadId, string Nombre, string Nivel, bool EsRequerida);
 
 public sealed record ResultadoBusquedaVacantes(
-    int Pagina, int TamanoPagina, int Total, IReadOnlyList<TarjetaVacanteDto> Items);
+    int Pagina,
+    int TamanoPagina,
+    int Total,
+    IReadOnlyList<TarjetaVacanteDto> Items,
+    ConteosFiltrosVacantesDto? Filtros = null);
 
 public sealed record HabilidadDetalleDto(
     Guid HabilidadId, string Nombre, string Categoria, string Nivel, bool EsRequerida);
@@ -220,6 +224,11 @@ public sealed class VacantesController(
     /// EP-04. Filtros: texto, salarioMin, modalidad, ubicacion, jornada, pagina, tamanoPagina (max. 50).
     /// habilidades se repite por habilidad, con formato "guid" o "guid:nivelMinimo" (nivel 1 a 3).
     /// </summary>
+    /// <summary>
+    /// EP-04 (HU-04.01 y HU-04.02). Filtros: texto, salarioMin, modalidad, ubicacion, jornada, pagina, tamanoPagina (max. 50).
+    /// habilidades se repite por habilidad, con formato "guid" o "guid:nivelMinimo" (nivel 1 a 3).
+    /// Incluye conteos por opcion de filtro en la propiedad Filtros.
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> Buscar(
@@ -230,7 +239,7 @@ public sealed class VacantesController(
         [FromQuery] string? jornada,
         [FromQuery] string[]? habilidades,
         [FromQuery] int pagina = 1,
-        [FromQuery] int tamanoPagina = 20,
+        [FromQuery] int tamanoPagina = ReglasBusquedaVacantes.TamanoPaginaPorDefecto,
         CancellationToken ct = default)
     {
         if (servicios.GetService<BuscadorVacantesDapper>() is not { } buscador)
@@ -238,43 +247,52 @@ public sealed class VacantesController(
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
         }
 
-        if (salarioMin is <= 0)
+        if (!TryConstruirFiltro(texto, salarioMin, modalidad, ubicacion, jornada, habilidades, pagina, tamanoPagina,
+                out var filtro, out var error))
         {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "salarioMin debe ser mayor a 0.");
+            return error!;
         }
 
-        string? modalidadCanonica = null;
-        if (!string.IsNullOrWhiteSpace(modalidad))
-        {
-            modalidadCanonica = Modalidades.FirstOrDefault(
-                m => string.Equals(m, modalidad.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (modalidadCanonica is null)
-            {
-                return Problem(statusCode: StatusCodes.Status400BadRequest,
-                    title: "modalidad debe ser Presencial, Hibrido o Remoto.");
-            }
-        }
+        var tareaFilas = buscador.BuscarAsync(filtro!, ct);
+        var tareaConteos = buscador.ContarFiltrosAsync(filtro!, ct);
+        await Task.WhenAll(tareaFilas, tareaConteos);
 
-        if (!TryLeerHabilidades(habilidades, out var filtrosHabilidad))
-        {
-            return Problem(statusCode: StatusCodes.Status400BadRequest,
-                title: "habilidades debe tener formato 'guid' o 'guid:nivel' (nivel 1 a 3).");
-        }
-
-        var paginaSegura = Math.Max(1, pagina);
-        var tamanoSeguro = Math.Clamp(tamanoPagina, 1, 50);
-
-        var filas = await buscador.BuscarAsync(
-            new FiltroBusquedaVacantes(
-                texto, salarioMin, modalidadCanonica, ubicacion, jornada,
-                filtrosHabilidad, paginaSegura, tamanoSeguro),
-            ct);
+        var filas = tareaFilas.Result;
+        var conteos = tareaConteos.Result;
 
         return Ok(new ResultadoBusquedaVacantes(
-            paginaSegura, tamanoSeguro, filas.Count > 0 ? filas[0].TotalResultados : 0, filas));
+            filtro!.Pagina,
+            filtro.TamanoPagina,
+            filas.Count > 0 ? filas[0].TotalResultados : 0,
+            filas,
+            conteos));
     }
 
-    /// <summary>Solo vacantes Publicadas: las ocultas, cerradas, caducadas y borradores responden 404.</summary>
+    /// <summary>HU-04.02 c1: devuelve unicamente los conteos por opcion de filtro para los criterios activos.</summary>
+    [HttpGet("filtros")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ContarFiltros(
+        [FromQuery] string? texto,
+        [FromQuery] decimal? salarioMin,
+        [FromQuery] string? modalidad,
+        [FromQuery] string? ubicacion,
+        [FromQuery] string? jornada,
+        [FromQuery] string[]? habilidades,
+        CancellationToken ct = default)
+    {
+        if (servicios.GetService<BuscadorVacantesDapper>() is not { } buscador)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        if (!TryConstruirFiltro(texto, salarioMin, modalidad, ubicacion, jornada, habilidades, 1,
+                ReglasBusquedaVacantes.TamanoPaginaPorDefecto, out var filtro, out var error))
+        {
+            return error!;
+        }
+
+        return Ok(await buscador.ContarFiltrosAsync(filtro!, ct));
+    }
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
     public async Task<IActionResult> Detalle(Guid id, CancellationToken ct)
@@ -579,32 +597,52 @@ public sealed class VacantesController(
         return Ok(new { vacante.Id, vacante.Estado, vacante.VersionEvento });
     }
 
-    private static bool TryLeerHabilidades(string[]? entrada, out List<FiltroHabilidad> filtros)
+    private bool TryConstruirFiltro(
+        string? texto,
+        decimal? salarioMin,
+        string? modalidad,
+        string? ubicacion,
+        string? jornada,
+        string[]? habilidades,
+        int pagina,
+        int tamanoPagina,
+        out FiltroBusquedaVacantes? filtro,
+        out IActionResult? error)
     {
-        filtros = [];
-        foreach (var item in entrada ?? [])
+        filtro = null;
+        error = null;
+
+        if (!ReglasBusquedaVacantes.EsSalarioMinimoValido(salarioMin))
         {
-            var partes = item.Split(':', 2, StringSplitOptions.TrimEntries);
-            if (!Guid.TryParse(partes[0], out var id) || id == Guid.Empty)
-            {
-                return false;
-            }
-
-            byte? nivel = null;
-            if (partes.Length == 2)
-            {
-                if (!byte.TryParse(partes[1], out var n) || n is < 1 or > 3)
-                {
-                    return false;
-                }
-
-                nivel = n;
-            }
-
-            filtros.Add(new FiltroHabilidad(id, nivel));
+            error = Problem(statusCode: StatusCodes.Status400BadRequest, title: "salarioMin debe ser mayor a 0.");
+            return false;
         }
 
-        return filtros.Count <= 15;
+        if (!ReglasBusquedaVacantes.TryNormalizarModalidad(modalidad, out var modalidadCanonica))
+        {
+            error = Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "modalidad debe ser Presencial, Hibrido o Remoto.");
+            return false;
+        }
+
+        if (!ReglasBusquedaVacantes.TryLeerHabilidades(habilidades, out var filtrosHabilidad))
+        {
+            error = Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "habilidades debe tener formato 'guid' o 'guid:nivel' (nivel 1 a 3).");
+            return false;
+        }
+
+        filtro = new FiltroBusquedaVacantes(
+            texto,
+            salarioMin,
+            modalidadCanonica,
+            ubicacion,
+            jornada,
+            [.. filtrosHabilidad.Select(h => new FiltroHabilidad(h.HabilidadId, h.NivelMinimo))],
+            ReglasBusquedaVacantes.NormalizarPagina(pagina),
+            ReglasBusquedaVacantes.NormalizarTamanoPagina(tamanoPagina));
+
+        return true;
     }
 
     private static Dictionary<string, List<string>> Validar(
