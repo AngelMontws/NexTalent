@@ -56,6 +56,7 @@ public sealed class ServicioLogin(
         }
 
         Guid? empresaId = rol == RolesToken.Reclutador ? usuario.EmpresaId : null;
-        return emisor.Emitir(new DatosToken(usuario.Id, usuario.Email, rol, empresaId));
+        bool? reclutadorAprobado = rol == RolesToken.Reclutador ? usuario.ReclutadorAprobado : null;
+        return emisor.Emitir(new DatosToken(usuario.Id, usuario.Email, rol, empresaId, reclutadorAprobado));
     }
 }

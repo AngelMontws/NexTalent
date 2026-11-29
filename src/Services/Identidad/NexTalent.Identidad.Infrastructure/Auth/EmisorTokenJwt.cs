@@ -35,6 +35,10 @@ public sealed class EmisorTokenJwt(IConfiguration configuracion, TimeProvider re
         {
             claims["empresa_id"] = empresaId.ToString();
         }
+        if (datos.ReclutadorAprobado is { } reclutadorAprobado)
+        {
+            claims["reclutador_aprobado"] = reclutadorAprobado;
+        }
 
         var descriptor = new SecurityTokenDescriptor
         {
