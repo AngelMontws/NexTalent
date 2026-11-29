@@ -3,6 +3,7 @@ using NexTalent.Identidad.Api;
 using NexTalent.Identidad.Api.Middleware;
 using NexTalent.Identidad.Infrastructure;
 using NexTalent.Identidad.Infrastructure.Persistence;
+using NexTalent.Identidad.Infrastructure.Auth;
 using NexTalent.Identidad.Application;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -29,6 +30,7 @@ if (!string.IsNullOrWhiteSpace(conexion))
     builder.Services.AddIdentidadInfrastructure(conexion);
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<IServicioPerfil, ServicioPerfil>();
+    builder.Services.AddScoped<ServicioVerificacionCorreo>();
     builder.Services.AddScoped<ServicioRegistro>();
     builder.Services.AddScoped<ServicioEmpresas>();
     // HU-02.02: CV en disco. En Docker, volumen identidad-archivos (ver docker-compose.yml).

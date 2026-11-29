@@ -3,6 +3,7 @@ using MassTransit;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NexTalent.Contracts;
+using NexTalent.Identidad.Infrastructure.Auth;
 using NexTalent.Identidad.Infrastructure.Persistence;
 using NexTalent.Identidad.Infrastructure.Persistence.Entities;
 
@@ -34,10 +35,14 @@ public sealed record ResultadoRegistro(
     Dictionary<string, string[]>? Errores = null);
 
 /// <summary>
-/// EP-01 / HU-01.01 y HU-01.02. Usuario, perfil y eventos se confirman en una sola transaccion (Outbox).
+/// EP-01 / HU-01.01 y HU-01.02. Usuario, perfil, token de verificacion y eventos se confirman en una sola transaccion (Outbox).
 /// El reclutador queda pendiente de aprobacion de su empresa.
 /// </summary>
-public sealed class ServicioRegistro(IdentidadDbContext db, TimeProvider reloj, IPublishEndpoint? bus = null)
+public sealed class ServicioRegistro(
+    IdentidadDbContext db,
+    TimeProvider reloj,
+    ServicioVerificacionCorreo verificacion,
+    IPublishEndpoint? bus = null)
 {
     public const string VersionAviso = "1.0";
     private const int LlaveDuplicada = 2601;
@@ -100,6 +105,8 @@ public sealed class ServicioRegistro(IdentidadDbContext db, TimeProvider reloj, 
                 AprobadoEmpresa = false
             });
         }
+
+        await verificacion.PrepararEmisionAsync(usuario.Id, usuario.Email, ahora, ct);
 
         if (bus is not null)
         {

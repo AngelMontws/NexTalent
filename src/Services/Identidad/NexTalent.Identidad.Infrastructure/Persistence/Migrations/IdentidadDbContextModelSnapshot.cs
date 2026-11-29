@@ -593,6 +593,49 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                     b.ToTable("refresh_token", "identidad");
                 });
 
+            modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.TokenVerificacionCorreo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<DateTime>("CreadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(0)")
+                        .HasColumnName("creado_en")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("datetime2(0)")
+                        .HasColumnName("expira_en");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(128)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTime?>("UsadoEn")
+                        .HasColumnType("datetime2(0)")
+                        .HasColumnName("usado_en");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_TokenVerificacionCorreo_Hash");
+
+                    b.HasIndex("UsuarioId", "ExpiraEn")
+                        .HasDatabaseName("IX_TokenVerificacionCorreo_Usuario_Expira");
+
+                    b.ToTable("token_verificacion_correo", "identidad");
+                });
+
             modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -791,6 +834,17 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.TokenVerificacionCorreo", b =>
+                {
+                    b.HasOne("NexTalent.Identidad.Infrastructure.Persistence.Entities.Usuario", "Usuario")
+                        .WithMany("TokensVerificacionCorreo")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.Candidato", b =>
                 {
                     b.Navigation("Experiencias");
@@ -814,6 +868,8 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                     b.Navigation("Reclutador");
 
                     b.Navigation("RefreshTokens");
+
+                    b.Navigation("TokensVerificacionCorreo");
                 });
 #pragma warning restore 612, 618
         }

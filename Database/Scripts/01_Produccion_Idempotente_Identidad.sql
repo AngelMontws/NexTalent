@@ -505,3 +505,49 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261129071618_AgregaTokenVerificacionCorreo_Identidad'
+)
+BEGIN
+    CREATE TABLE [identidad].[token_verificacion_correo] (
+        [id] uniqueidentifier NOT NULL DEFAULT (NEWSEQUENTIALID()),
+        [usuario_id] uniqueidentifier NOT NULL,
+        [token_hash] varchar(128) NOT NULL,
+        [expira_en] datetime2(0) NOT NULL,
+        [usado_en] datetime2(0) NULL,
+        [creado_en] datetime2(0) NOT NULL DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT [PK_token_verificacion_correo] PRIMARY KEY ([id]),
+        CONSTRAINT [FK_token_verificacion_correo_usuario_usuario_id] FOREIGN KEY ([usuario_id]) REFERENCES [identidad].[usuario] ([id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261129071618_AgregaTokenVerificacionCorreo_Identidad'
+)
+BEGIN
+    CREATE INDEX [IX_TokenVerificacionCorreo_Usuario_Expira] ON [identidad].[token_verificacion_correo] ([usuario_id], [expira_en]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261129071618_AgregaTokenVerificacionCorreo_Identidad'
+)
+BEGIN
+    CREATE UNIQUE INDEX [UQ_TokenVerificacionCorreo_Hash] ON [identidad].[token_verificacion_correo] ([token_hash]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261129071618_AgregaTokenVerificacionCorreo_Identidad'
+)
+BEGIN
+    INSERT INTO [identidad].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261129071618_AgregaTokenVerificacionCorreo_Identidad', N'10.0.15');
+END;
+
+COMMIT;
+GO
+
