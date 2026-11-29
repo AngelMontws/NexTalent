@@ -207,19 +207,13 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "5000"
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en el archivo .env}
       ReverseProxy__Clusters__identidad__Destinations__principal__Address: http://identidad:5001
       ReverseProxy__Clusters__vacantes__Destinations__principal__Address: http://vacantes:5002
       ReverseProxy__Clusters__postulaciones__Destinations__principal__Address: http://postulaciones:5003
       ReverseProxy__Clusters__notificaciones__Destinations__principal__Address: http://notificaciones:5004
-    depends_on:
-      identidad:
-        condition: service_started
-      vacantes:
-        condition: service_started
-      postulaciones:
-        condition: service_started
-      notificaciones:
-        condition: service_started
 
   # Frontend compilado y servido por nginx; reenvía /api, /hubs y /whatsapp al gateway.
   # Usa el mismo puerto que `npm run dev` (5173) para que los enlaces de los avisos (Frontend__BaseUrl) funcionen igual.

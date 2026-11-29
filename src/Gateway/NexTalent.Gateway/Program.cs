@@ -1,3 +1,4 @@
+using NexTalent.Gateway;
 using NexTalent.Gateway.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +12,7 @@ builder.Logging.AddSimpleConsole(opciones =>
 });
 
 builder.Services.AddHealthChecks();
+builder.Services.AgregarSeguridadGateway(builder.Configuration);
 builder.Services
     .AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
@@ -18,6 +20,8 @@ builder.Services
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapReverseProxy();
