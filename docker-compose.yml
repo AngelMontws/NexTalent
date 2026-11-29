@@ -184,6 +184,12 @@ services:
       Frontend__BaseUrl: ${FRONTEND_URL:-http://localhost:5173}
       Whatsapp__VerifyToken: ${WHATSAPP_VERIFY_TOKEN:-}
       Whatsapp__AppSecret: ${WHATSAPP_APP_SECRET:-}
+      # Correo real (opcional). Sin SMTP_HOST/USER/PASSWORD se usa el simulador.
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__User: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
     depends_on:
       sqlserver:
         condition: service_healthy

@@ -36,7 +36,16 @@ public static class DependencyInjection
         servicios.AddSingleton<SimuladorWhatsapp>();
         servicios.AddSingleton<IWhatsapp>(sp => sp.GetRequiredService<SimuladorWhatsapp>());
         servicios.AddSingleton<SimuladorCorreo>();
-        servicios.AddSingleton<ICorreo>(sp => sp.GetRequiredService<SimuladorCorreo>());
+        // Con Smtp:Host, Smtp:User y Smtp:Password (SMTP_* en el .env) el correo sale de verdad; si no, se simula.
+        if (OpcionesSmtp.Leer(configuracion) is { } smtp)
+        {
+            servicios.AddSingleton(smtp);
+            servicios.AddSingleton<ICorreo, CorreoSmtp>();
+        }
+        else
+        {
+            servicios.AddSingleton<ICorreo>(sp => sp.GetRequiredService<SimuladorCorreo>());
+        }
 
         var urlPostulaciones = configuracion["Servicios:PostulacionesUrl"] ?? "http://postulaciones:5003";
         var claveInterna = configuracion["Interno:ApiKey"] ?? "";
