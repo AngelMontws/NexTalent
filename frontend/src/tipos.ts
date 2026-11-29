@@ -107,6 +107,8 @@ export interface NotificacionReclutador {
   folio: string;
   fechaCreacion: string;
   leida: boolean;
+  /** Solo en avisos «vacante por vencer» (HU-03.03): fecha en que caduca. */
+  venceEn?: string;
 }
 /** Establece la estructura de datos de PreferenciasReclutador. */
 export interface PreferenciasReclutador {

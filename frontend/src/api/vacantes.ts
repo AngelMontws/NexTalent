@@ -98,3 +98,9 @@ export const aprobarHabilidad = (id: string, nombre: string, categoria: string) 
   pedir<PropuestaHabilidad>(`/api/habilidades/${id}/aprobar`, { metodo: 'POST', cuerpo: { nombre, categoria } });
 export const rechazarHabilidad = (id: string) =>
   pedir<PropuestaHabilidad>(`/api/habilidades/${id}/rechazar`, { metodo: 'POST' });
+
+/** HU-03.03 c3: suma 30 días a la vigencia (desde hoy o desde la fecha de vencimiento, la que sea mayor). */
+export const renovarVacante = (id: string) => pedir<void>(`/api/vacantes/${id}/renovar`, { metodo: 'POST' });
+
+/** HU-03.03: cierre manual. Las postulaciones pendientes pasan a «No seleccionado» (RN-04). */
+export const cerrarVacante = (id: string) => pedir<void>(`/api/vacantes/${id}/cerrar`, { metodo: 'POST' });

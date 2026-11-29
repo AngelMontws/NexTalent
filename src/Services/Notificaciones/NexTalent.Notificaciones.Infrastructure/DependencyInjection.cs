@@ -109,6 +109,10 @@ public static class DependencyInjection
 
     public static void ProgramarTareasRecurrentes(IRecurringJobManager gestor)
     {
+        // Vacantes (#84) registró su tarea en [HangFire] antes de pasar a [HangFireVacantes]. Si se queda aquí,
+        // este servidor no puede cargar su clase y la deshabilita, y a la vez el de Vacantes deshabilitaba las nuestras.
+        gestor.RemoveIfExists("vacantes-caducidad-diaria");
+
         gestor.AddOrUpdate<ServicioAvisos>(
             "reintentar-notificaciones",
             s => s.ReintentarAsync(CancellationToken.None),
@@ -167,6 +171,7 @@ public static class DependencyInjection
         x.AddConsumer<VacanteCerradaNotificacionesConsumidor>();
         x.AddConsumer<EmpresaVerificadaNotificacionesConsumidor>();
         x.AddConsumer<CuentaBloqueadaConsumidor>();
+        x.AddConsumer<VacantePorVencerConsumidor>();
     }
 
     public static void Configurar(DbContextOptionsBuilder opciones, string conexion) =>
