@@ -4,7 +4,7 @@
  * Los nombres propios están en español; React, HTML y Tailwind mantienen su sintaxis oficial.
  */
 import { useEffect, useState } from 'react';
-import { Bell, Building2, Check, CircleUserRound, Settings2, MessageCircle, ClipboardList, Compass, LayoutDashboard, ListChecks, Menu, Moon, PanelLeftClose, PanelLeftOpen, PlusCircle, ShieldCheck, Sun, X, LogOut } from 'lucide-react';
+import { Bell, Building2, Check, CircleUserRound, Settings2, MessageCircle, ClipboardList, Compass, LayoutDashboard, ListChecks, Menu, Moon, PanelLeftClose, PanelLeftOpen, PlusCircle, ShieldCheck, Sun, X, LogOut, Flag } from 'lucide-react';
 import BusquedaCandidato from './paginas/BusquedaCandidato';
 import PostulacionesCandidato from './paginas/PostulacionesCandidato';
 import PublicacionVacante from './paginas/PublicacionVacante';
@@ -12,6 +12,7 @@ import TableroReclutador from './paginas/TableroReclutador';
 import ConfiguracionPerfil from './paginas/ConfiguracionPerfil';
 import NotificacionesReclutador from './paginas/NotificacionesReclutador';
 import ModeracionHabilidades from './paginas/ModeracionHabilidades';
+import ModeracionVacantes from './paginas/ModeracionVacantes';
 import VerificacionEmpresas from './paginas/VerificacionEmpresas';
 import { usarAplicacion } from './contexto/ContextoAplicacion';
 import PantallaAutenticacion from './componentes/PantallaAutenticacion';
@@ -20,12 +21,12 @@ import type { Sesion } from './api/sesion';
 import type { RolUsuario } from './tipos';
 
 /** Establece la estructura de datos de Pagina. */
-type Pagina = 'buscar' | 'postulaciones' | 'publicar' | 'kanban' | 'perfil' | 'notificaciones' | 'habilidades' | 'empresas';
+type Pagina = 'buscar' | 'postulaciones' | 'publicar' | 'kanban' | 'perfil' | 'notificaciones' | 'habilidades' | 'empresas' | 'reportadas';
 /** Opciones de navegación disponibles según el tipo de usuario. */
 const MENUS_POR_ROL: Record<RolUsuario, { pagina: Pagina; etiqueta: string; corta: string; icon: typeof Compass; }[]> = {
   candidato: [{ pagina: 'buscar', etiqueta: 'Buscar vacantes', corta: 'Buscar', icon: Compass }, { pagina: 'postulaciones', etiqueta: 'Mis postulaciones', corta: 'Postulaciones', icon: ClipboardList }, { pagina: 'perfil', etiqueta: 'Mi cuenta', corta: 'Cuenta', icon: Settings2 }],
   reclutador: [{ pagina: 'kanban', etiqueta: 'Postulaciones', corta: 'Tablero', icon: LayoutDashboard }, { pagina: 'publicar', etiqueta: 'Publicar vacante', corta: 'Publicar', icon: PlusCircle }, { pagina: 'notificaciones', etiqueta: 'Notificaciones', corta: 'Avisos', icon: MessageCircle }, { pagina: 'perfil', etiqueta: 'Mi cuenta', corta: 'Cuenta', icon: Settings2 }],
-  administrador: [{ pagina: 'empresas', etiqueta: 'Empresas por verificar', corta: 'Empresas', icon: Building2 }, { pagina: 'habilidades', etiqueta: 'Habilidades propuestas', corta: 'Habilidades', icon: ListChecks }]
+  administrador: [{ pagina: 'empresas', etiqueta: 'Empresas por verificar', corta: 'Empresas', icon: Building2 }, { pagina: 'habilidades', etiqueta: 'Habilidades propuestas', corta: 'Habilidades', icon: ListChecks }, { pagina: 'reportadas', etiqueta: 'Vacantes reportadas', corta: 'Reportes', icon: Flag }]
 };
 /** Primera pantalla de cada rol. */
 const INICIO_POR_ROL: Record<RolUsuario, Pagina> = { candidato: 'buscar', reclutador: 'kanban', administrador: 'empresas' };
@@ -98,6 +99,7 @@ export default function Aplicacion() {
       {pagina === 'perfil' && <ConfiguracionPerfil key={rol} rol={rol} />}
       {pagina === 'notificaciones' && <NotificacionesReclutador alConfigurar={() => navegar('perfil')} />}
       {pagina === 'habilidades' && <ModeracionHabilidades />}
+      {pagina === 'reportadas' && <ModeracionVacantes />}
       {pagina === 'empresas' && <VerificacionEmpresas />}
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 text-xs text-slate-400 dark:border-slate-800"><span>© NexTalent · Bolsa de trabajo</span><span>{sesion.correo}</span></footer>
     </main>

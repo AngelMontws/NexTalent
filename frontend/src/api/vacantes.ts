@@ -114,3 +114,23 @@ export const renovarVacante = (id: string) => pedir<void>(`/api/vacantes/${id}/r
 
 /** HU-03.03: cierre manual. Las postulaciones pendientes pasan a «No seleccionado» (RN-04). */
 export const cerrarVacante = (id: string) => pedir<void>(`/api/vacantes/${id}/cerrar`, { metodo: 'POST' });
+
+/** HU-08.02: motivos que acepta Vacantes (ReglasReporteVacante.MotivosValidos). */
+export const MOTIVOS_REPORTE = { PideDinero: 'Me piden dinero o pagos', VacanteFalsa: 'La vacante parece falsa', Discriminatoria: 'Es discriminatoria', Otro: 'Otro motivo' } as const;
+export type MotivoReporte = keyof typeof MOTIVOS_REPORTE;
+
+/** HU-08.02: candidato o reclutador reporta una vacante; con 3 reportes distintos se oculta para revisión. */
+export const reportarVacante = (id: string, motivoTipo: MotivoReporte, detalle: string) =>
+  pedir<unknown>(`/api/vacantes/${id}/reportes`, { metodo: 'POST', cuerpo: { motivoTipo, detalle: detalle.trim() || null } });
+
+/** HU-08.03: vacantes reportadas para el administrador. */
+export interface VacanteReportada {
+  id: string; titulo: string; nombreEmpresa: string; salarioMin: number; salarioMax: number; modalidad: string; ubicacion: string;
+  estado: string; totalReportes: number; motivosReporte: string[]; ultimoReporteEn: string | null; creadaEn: string;
+}
+/** Sin estado: las ocultas por reportes (pendientes de decisión). */
+export const vacantesReportadas = () => pedir<VacanteReportada[]>('/api/vacantes/moderacion');
+
+/** Aprobar: vuelve a publicarse (motivo opcional). Cerrar: motivo obligatorio; los candidatos pendientes reciben respuesta. */
+export const moderarVacante = (id: string, aprobar: boolean, motivo: string) =>
+  pedir<unknown>(`/api/vacantes/moderacion/${id}/${aprobar ? 'aprobar' : 'rechazar'}`, { metodo: 'POST', cuerpo: { motivo: motivo.trim() || null } });

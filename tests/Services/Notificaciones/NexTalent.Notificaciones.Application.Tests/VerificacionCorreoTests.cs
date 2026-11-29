@@ -30,3 +30,21 @@ public sealed class VerificacionCorreoTests
         Assert.Contains("vence el 30/11/2026 a las 14:00", cuerpo);
     }
 }
+
+/// <summary>HU-08.03: aviso al reclutador cuando el administrador modera su vacante.</summary>
+public sealed class VacanteModeradaTextoTests
+{
+    private static VacanteModerada Evento(string accion) => new(
+        Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Analista de Datos Jr.", accion, "Pide un pago por adelantado.");
+
+    [Fact]
+    public void Rechazada_AvisaQueSeCerroConElMotivo()
+    {
+        Assert.Equal("NexTalent | Cerramos tu vacante «Analista de Datos Jr.»", VacanteModeradaConsumidor.Asunto(Evento("Rechazada")));
+        Assert.Contains("Motivo: Pide un pago por adelantado.", VacanteModeradaConsumidor.Cuerpo(Evento("Rechazada")));
+    }
+
+    [Fact]
+    public void Aprobada_AvisaQueVuelveAEstarPublicada() =>
+        Assert.Contains("vuelve a estar publicada", VacanteModeradaConsumidor.Asunto(Evento("Aprobada")));
+}
