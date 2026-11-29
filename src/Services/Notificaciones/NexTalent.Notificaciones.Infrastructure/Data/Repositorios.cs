@@ -375,10 +375,16 @@ public sealed class SimuladorCorreo(ILogger<SimuladorCorreo> log, TimeProvider r
     public Task<ResultadoEnvio> EnviarAsync(string email, string asunto, string texto, CancellationToken ct)
     {
         var id = $"mail.{Guid.NewGuid():N}";
-        _enviados.Enqueue(new CorreoSimulado(id, email, asunto, texto, reloj.GetUtcNow()));
-        while (_enviados.Count > Maximo && _enviados.TryDequeue(out _)) { }
+        Guardar(id, email, asunto, texto);
         log.LogInformation("Correo simulado despachado con id {IdExterno} y asunto '{Asunto}'.", id, asunto);
         return Task.FromResult(ResultadoEnvio.Ok(id));
+    }
+
+    /// <summary>Guarda una copia en la bandeja en memoria (también la usa CorreoSmtp).</summary>
+    public void Guardar(string id, string email, string asunto, string texto)
+    {
+        _enviados.Enqueue(new CorreoSimulado(id, email, asunto, texto, reloj.GetUtcNow()));
+        while (_enviados.Count > Maximo && _enviados.TryDequeue(out _)) { }
     }
 }
 

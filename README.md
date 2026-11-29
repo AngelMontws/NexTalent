@@ -63,9 +63,13 @@ Las siembra cada servicio al arrancar en `Development`. Contraseña de todas: `N
 
 Desde la pantalla de inicio también se puede registrar un candidato nuevo («Busco empleo») o una empresa con su RFC («Soy empresa»). La empresa queda en revisión hasta que el administrador la aprueba.
 
-### WhatsApp en local
+### Correo y WhatsApp
 
-Sin cuenta de WhatsApp Cloud API los mensajes no salen a ningún teléfono. Con `ASPNETCORE_ENVIRONMENT=Development` (el valor del compose), Notificaciones guarda cada mensaje en un **simulador**. En «Mi cuenta» del candidato se ve el código de verificación, se pueden pedir alertas de vacantes y se puede tocar el botón «Postularme» como si fuera el chat. El simulador no existe fuera de `Development`.
+**Correo real (SMTP).** Si el `.env` tiene `SMTP_HOST`, `SMTP_USER` y `SMTP_PASSWORD`, Notificaciones manda los correos de verdad. Eso incluye la verificación de cuenta, el bloqueo por intentos, la empresa aprobada o rechazada, la vacante por vencer, el mensaje del reclutador y el respaldo de los avisos. Con Gmail se usa una contraseña de aplicación (https://myaccount.google.com/apppasswords) y el puerto 587. Si no hay datos SMTP, los correos se simulan y se leen en «Mi cuenta» → «Correos recibidos (simulador)», solo en `Development`.
+
+Los enlaces de los correos usan `FRONTEND_URL` (por defecto `http://localhost:5173`). Para abrirlos desde otro dispositivo, pon ahí la IP de la computadora, por ejemplo `http://192.168.1.50:5173`.
+
+**WhatsApp (simulado).** Sin cuenta de WhatsApp Cloud API los mensajes no salen a ningún teléfono. Con `ASPNETCORE_ENVIRONMENT=Development` (el valor del compose), Notificaciones guarda cada mensaje en un **simulador**. En «Mi cuenta» del candidato se ve el código de verificación, se pueden pedir alertas de vacantes y se puede tocar el botón «Postularme» como si fuera el chat. El webhook para recibir mensajes de Meta ya valida la firma; para enviar de verdad falta el cliente de la Graph API, con número y plantillas aprobadas por Meta. El simulador no existe fuera de `Development`.
 
 ## Arquitectura
 
@@ -202,7 +206,7 @@ dotnet test --solution NexTalent.sln
 - Cualquier reclutador autenticado puede ver el perfil y el CV de un candidato si conoce su id (el tablero solo muestra los de sus vacantes).
 - **Sesión JWT sin refresh token (`Jwt__ExpiresMinutes: 480`):** aunque existe la tabla `identidad.refresh_token`, `AuthController` solo emite el JWT de acceso. En `docker-compose.yml` se fija `Jwt__ExpiresMinutes` en `480` minutos (8 horas) por defecto en lugar de los 15 minutos con refresh token de 7 días especificados en RNF-04.
 - **Caducidad de vacantes con estado `"Cerrada"`:** `TrabajoCaducidadVacantes` marca las vacantes vencidas como `"Cerrada"` y publica `VacanteCerrada` (`Causa = "Caducidad"`), aunque la restricción `CK_Vacante_Estado` contempla también `"Caducada"`. `ReglasVigenciaVacante.PuedeRenovar` acepta ambos estados y `sp_BuscarVacantes` solo lista `"Publicada"`.
-- WhatsApp usa el simulador en local; para enviar de verdad hacen falta las credenciales de WhatsApp Cloud API. El correo solo se registra en el log y en `notificacion` (`SimuladorCorreo`): todavía no hay proveedor SMTP.
+- WhatsApp solo se simula: falta el cliente de envío de la Graph API de Meta, con número y plantillas aprobadas. El correo sale de verdad si se configura SMTP.
 
 ## Cómo trabajamos
 
