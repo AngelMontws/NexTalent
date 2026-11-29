@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NexTalent.Contracts;
 using NexTalent.Vacantes.Domain;
@@ -24,6 +25,15 @@ public sealed record CrearVacanteSolicitud(
     string? Jornada,
     string? Ubicacion,
     List<HabilidadSolicitud>? Habilidades);
+
+public sealed record ReportarVacanteSolicitud(string? MotivoTipo, string? Detalle);
+
+public sealed record ReporteVacanteDto(
+    Guid Id,
+    Guid VacanteId,
+    string MotivoTipo,
+    bool OcultaPorReportes,
+    string Mensaje);
 
 public sealed record HabilidadVacanteDto(Guid HabilidadId, string Nombre, string Nivel, bool EsRequerida);
 
@@ -81,6 +91,8 @@ public sealed class VacantesController(
 {
     private const int MaxHabilidades = 15;
     private const int VigenciaDias = 30;
+    private const int LlaveDuplicada = 2601;
+    private const int RestriccionUnica = 2627;
 
     private static readonly string[] Modalidades = ["Presencial", "Hibrido", "Remoto"];
     private static readonly string[] TiposSalario = [Contracts.TiposSalario.Bruto, Contracts.TiposSalario.Neto];
@@ -206,7 +218,7 @@ public sealed class VacantesController(
 
     /// <summary>
     /// EP-04. Filtros: texto, salarioMin, modalidad, ubicacion, jornada, pagina, tamanoPagina (max. 50).
-    /// habilidades se repite por habilidad, con formato "guid" o "guid:nivelMinimo" (1 a 3).
+    /// habilidades se repite por habilidad, con formato "guid" o "guid:nivelMinimo" (nivel 1 a 3).
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
@@ -301,6 +313,105 @@ public sealed class VacantesController(
 
         return vacante is null ? NotFound() : Ok(vacante);
     }
+
+    /// <summary>
+    /// HU-08.02: cualquier usuario con sesion (Candidato o Reclutador) reporta una vacante sospechosa.
+    /// Al llegar a 3 reportes de usuarios distintos, la vacante pasa a OcultaPorReportes sin publicar VacanteCerrada.
+    /// </summary>
+    [HttpPost("{id:guid}/reportes")]
+    [Authorize]
+    public async Task<IActionResult> Reportar(Guid id, ReportarVacanteSolicitud s, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("sub"), out var usuarioId) || usuarioId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
+
+        if (!ReglasReporteVacante.PuedeReportarRol(User.FindFirstValue("role")))
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        var errores = new Dictionary<string, string[]>();
+        var motivo = ReglasReporteVacante.NormalizarMotivo(s.MotivoTipo);
+        if (motivo is null)
+        {
+            errores["motivoTipo"] = ["Elige PideDinero, VacanteFalsa, Discriminatoria u Otro."];
+        }
+
+        if (ReglasReporteVacante.ValidarDetalle(s.Detalle) is { } errorDetalle)
+        {
+            errores["detalle"] = [errorDetalle];
+        }
+
+        if (errores.Count > 0)
+        {
+            return ValidationProblem(new ValidationProblemDetails(errores));
+        }
+
+        var vacante = await db.Vacantes.FirstOrDefaultAsync(v => v.Id == id, ct);
+        if (vacante is null || vacante.Estado == "Borrador")
+        {
+            return NotFound();
+        }
+
+        if (await db.Reportes.AsNoTracking().AnyAsync(r => r.VacanteId == id && r.UsuarioId == usuarioId, ct))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Ya reportaste esta vacante; ya esta en revision.");
+        }
+
+        if (vacante.Estado != ReglasReporteVacante.EstadoPublicada)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Esta vacante ya se encuentra en revision o no esta publicada.");
+        }
+
+        var ahora = reloj.GetUtcNow().UtcDateTime;
+        var reporte = new ReporteVacante
+        {
+            Id = Guid.CreateVersion7(),
+            VacanteId = id,
+            UsuarioId = usuarioId,
+            MotivoTipo = motivo!,
+            Detalle = Limpio(s.Detalle),
+            Fecha = ahora
+        };
+
+        await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+        db.Reportes.Add(reporte);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException { Number: LlaveDuplicada or RestriccionUnica })
+        {
+            await transaccion.RollbackAsync(ct);
+            return Problem(statusCode: StatusCodes.Status409Conflict,
+                title: "Ya reportaste esta vacante; ya esta en revision.");
+        }
+
+        var totalReportes = await db.Reportes.CountAsync(r => r.VacanteId == id, ct);
+        var oculta = false;
+        if (ReglasReporteVacante.DebeOcultarPorReportes(vacante.Estado, totalReportes))
+        {
+            vacante.Estado = ReglasReporteVacante.EstadoOcultaPorReportes;
+            await db.SaveChangesAsync(ct);
+            oculta = true;
+        }
+
+        await transaccion.CommitAsync(ct);
+
+        return StatusCode(StatusCodes.Status201Created, new ReporteVacanteDto(
+            reporte.Id,
+            id,
+            reporte.MotivoTipo,
+            oculta,
+            "Reporte registrado. Gracias por ayudarnos a mantener la plataforma segura."));
+    }
+
     /// <summary>HU-03.03 c3: extiende expira_en + 30 dias, reinicia el aviso y publica VacantePublicada.</summary>
     [HttpPost("{id:guid}/renovar")]
     [Authorize]
