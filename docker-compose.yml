@@ -97,6 +97,11 @@ services:
       Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en el archivo .env}
       # Duracion del token. No hay refresh token: con 15 min la sesion se cierra a media demo.
       Jwt__ExpiresMinutes: ${JWT_EXPIRES_MINUTES:-480}
+      # HU-02.02: los CV (PDF) se guardan en el volumen identidad-archivos.
+      Archivos__CarpetaCv: /home/app/cv
+    # /home/app ya pertenece al usuario del contenedor (no root); Docker copia esos permisos al volumen.
+    volumes:
+      - identidad-archivos:/home/app
 
   vacantes:
     <<: *service-common
@@ -217,3 +222,4 @@ services:
 volumes:
   rabbitmq-data:
   sqlserver-data:
+  identidad-archivos:

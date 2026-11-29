@@ -46,7 +46,8 @@ public sealed record PerfilCandidatoDto(
     byte CompletitudPct,
     long Version,
     IReadOnlyList<HabilidadPerfilDto> Habilidades,
-    DatosSensiblesDto? Sensibles);
+    DatosSensiblesDto? Sensibles,
+    bool TieneCv = false);
 
 public interface IServicioPerfil
 {
