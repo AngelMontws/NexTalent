@@ -2,7 +2,7 @@ using NexTalent.Identidad.Application;
 
 namespace NexTalent.Identidad.Domain.Tests;
 
-/// <summary>HU-01.02 (RFC) y HU-08.01 (motivo obligatorio al verificar).</summary>
+/// <summary>HU-01.02 (RFC y aprobación de reclutadores) y HU-08.01 (motivo obligatorio al verificar).</summary>
 public class ReglasEmpresaTests
 {
     [Theory]
@@ -38,4 +38,27 @@ public class ReglasEmpresaTests
     [Fact]
     public void Motivo_MaximoQuinientos() =>
         Assert.NotNull(ReglasEmpresa.ValidarMotivo(new string('x', ReglasEmpresa.MotivoMaximo + 1)));
+
+    [Fact]
+    public void EvaluarAprobacionReclutador_EmpresaAprobadaYReclutadorPendiente_RetornaAprobado() =>
+        Assert.Equal(
+            ResultadoAprobacionReclutador.Aprobado,
+            ReglasEmpresa.EvaluarAprobacionReclutador(true, ReglasEmpresa.Aprobada, false));
+
+    [Fact]
+    public void EvaluarAprobacionReclutador_ReclutadorYaAprobado_RetornaYaAprobado() =>
+        Assert.Equal(
+            ResultadoAprobacionReclutador.YaAprobado,
+            ReglasEmpresa.EvaluarAprobacionReclutador(true, ReglasEmpresa.Aprobada, true));
+
+    [Theory]
+    [InlineData(false, ReglasEmpresa.Pendiente)]
+    [InlineData(false, ReglasEmpresa.Rechazada)]
+    [InlineData(true, ReglasEmpresa.Pendiente)]
+    [InlineData(false, ReglasEmpresa.Aprobada)]
+    public void EvaluarAprobacionReclutador_EmpresaNoAprobada_RetornaEmpresaNoAprobada(
+        bool verificada, string estado) =>
+        Assert.Equal(
+            ResultadoAprobacionReclutador.EmpresaNoAprobada,
+            ReglasEmpresa.EvaluarAprobacionReclutador(verificada, estado, false));
 }

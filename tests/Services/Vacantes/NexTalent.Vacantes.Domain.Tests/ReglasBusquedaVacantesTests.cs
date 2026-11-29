@@ -11,7 +11,7 @@ public sealed class ReglasBusquedaVacantesTests
     [InlineData(18000, true)]
     [InlineData(0, false)]
     [InlineData(-500, false)]
-    public void EsSalarioMinimoValido_ValidaPositivoONull(double? monto, bool esperado)
+    public void EsSalarioMinimoValido_ValidaPositivoONull(int? monto, bool esperado)
     {
         decimal? valor = monto is null ? null : (decimal)monto.Value;
         Assert.Equal(esperado, ReglasBusquedaVacantes.EsSalarioMinimoValido(valor));
