@@ -1,0 +1,50 @@
+=== ESCENARIO A: Notificaciones apagado (2026-11-29T07:42:28Z)
+nextalent-notificaciones
+--- colas tras apagar (mensajes, consumidores)
+EstatusCambiadoConsumidor	0	0
+PostulacionCreadaConsumidor	0	0
+--- 1) candidato1 se postula a «Analista de Datos Jr.»
+HTTP 201 {"id":"01a22641-6f2c-72a1-bd85-dc77771cdf19","folio":"NT-000011","vacanteId":"01a22571-e882-7101-8484-6c28641eae26","tituloVacante":"Analista de Datos Jr.","nom
+ID 01a22641-6f2c-72a1-bd85-dc77771cdf19
+--- 2) el reclutador abre el perfil (Enviada→Vista) y la pasa a EnRevision
+HTTP 200 {"postulacionId":"01a22641-6f2c-72a1-bd85-dc77771cdf19","folio":"NT-000011","candidatoId":"33333333-3333-3333-3333-333333333301","estado":"Vista","coincidenciaP
+HTTP 200 {"estado":"EnRevision"}
+--- colas con Notificaciones apagado: los mensajes esperan en RabbitMQ
+EstatusCambiadoConsumidor	2	0
+PostulacionCreadaConsumidor	1	0
+--- 3) se enciende Notificaciones (07:42:53Z)
+nextalent-notificaciones
+--- colas después de encender: vacías y con consumidor
+EstatusCambiadoConsumidor	0	1
+PostulacionCreadaConsumidor	0	1
+--- avisos guardados en notificaciones.notificacion para NT-000011
+canal|plantilla|estado_envio|estado_anterior|estado_nuevo|creada_en
+-----|---------|------------|---------------|------------|---------
+Web|NT-041:NuevaPostulacion|Enviada|NULL|NULL|2026-11-29T07:43:00
+Whatsapp|P-02:Vista|Enviada|Enviada|Vista|2026-11-29T07:43:00
+Whatsapp|P-02:EnRevision|Enviada|Vista|EnRevision|2026-11-29T07:43:00
+Whatsapp|NT-044:NuevaPostulacion|Enviada|NULL|NULL|2026-11-29T07:43:00
+
+=== ESCENARIO B: RabbitMQ apagado (2026-11-29T07:43:21Z)
+nextalent-rabbitmq
+--- 1) el reclutador pasa NT-000011 a Entrevista: la API responde aunque no haya broker
+HTTP 200 {"estado":"Entrevista"}
+--- 2) el evento queda guardado en el outbox de Postulaciones (misma transacción que el cambio)
+mensajes_en_outbox
+------------------
+1
+folio|estado_actual
+-----|-------------
+NT-000011|Entrevista
+--- 3) se enciende RabbitMQ (07:43:36Z)
+nextalent-rabbitmq
+--- (llegó a los ~21 s)
+--- outbox vacío y aviso entregado
+mensajes_en_outbox
+------------------
+0
+canal|plantilla|estado_envio|estado_anterior|estado_nuevo|creada_en
+-----|---------|------------|---------------|------------|---------
+Whatsapp|P-02:Entrevista|Enviada|EnRevision|Entrevista|2026-11-29T07:44:02
+--- colas de error (deben estar vacías)
+(ninguna)

@@ -221,6 +221,25 @@ services:
       notificaciones:
         condition: service_started
 
+  # Frontend compilado y servido por nginx; reenvía /api, /hubs y /whatsapp al gateway.
+  # Usa el mismo puerto que `npm run dev` (5173) para que los enlaces de los avisos (Frontend__BaseUrl) funcionen igual.
+  # Si prefieres `npm run dev`, apágalo antes: docker compose stop frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+      args:
+        # El simulador de WhatsApp solo existe con ASPNETCORE_ENVIRONMENT=Development (como en este compose).
+        VITE_SIMULADOR_WHATSAPP: ${VITE_SIMULADOR_WHATSAPP:-true}
+    image: nextalent/frontend:dev
+    container_name: nextalent-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:8080"
+    depends_on:
+      gateway:
+        condition: service_started
+
 volumes:
   rabbitmq-data:
   sqlserver-data:
