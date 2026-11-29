@@ -1,4 +1,5 @@
 using MassTransit;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NexTalent.Contracts;
 using NexTalent.Identidad.Application;
@@ -44,6 +45,17 @@ public sealed class ServicioPerfil(
         candidato.SalarioEsperado = datos.SalarioEsperado;
         candidato.ModalidadPreferida = datos.Modalidad;
 
+        if (datos.Sensibles is { } d)
+        {
+            candidato.Curp = d.Curp;
+            candidato.Calle = d.Calle;
+            candidato.NumeroExterior = d.NumeroExterior;
+            candidato.Colonia = d.Colonia;
+            candidato.MunicipioAlcaldia = d.MunicipioAlcaldia;
+            candidato.EstadoMx = d.EstadoMx;
+            candidato.CodigoPostal = d.CodigoPostal;
+        }
+
         var destino = datos.Habilidades.ToDictionary(h => h.HabilidadId, h => h.Nivel);
         foreach (var existente in candidato.Habilidades.ToList())
         {
@@ -83,6 +95,15 @@ public sealed class ServicioPerfil(
         catch (DbUpdateConcurrencyException)
         {
             throw new PerfilConflictoException();
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException is SqlException { Number: 2601 or 2627 } sql && sql.Message.Contains("UQ_Candidato_Curp"))
+        {
+            // Indice unico filtrado de la CURP: otra cuenta ya la registro.
+            throw new PerfilInvalidoException(new Dictionary<string, string[]>
+            {
+                ["curp"] = ["Esta CURP ya esta registrada en otra cuenta."]
+            });
         }
 
         return Mapear(candidato, true);

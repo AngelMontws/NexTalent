@@ -75,6 +75,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexTalent.Notificaciones.Ap
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexTalent.Postulaciones.Infrastructure.Tests", "tests\Services\Postulaciones\NexTalent.Postulaciones.Infrastructure.Tests\NexTalent.Postulaciones.Infrastructure.Tests.csproj", "{24F2DD0E-DB2D-4256-BB4B-C707E691CB69}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Vacantes", "Vacantes", "{061CFA7D-CF5C-3D63-2132-D168BC63C05D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NexTalent.Vacantes.Domain.Tests", "tests\Services\Vacantes\NexTalent.Vacantes.Domain.Tests\NexTalent.Vacantes.Domain.Tests.csproj", "{4FFE71EB-21A1-4E91-A51C-405010D3D855}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -373,6 +377,18 @@ Global
 		{24F2DD0E-DB2D-4256-BB4B-C707E691CB69}.Release|x64.Build.0 = Release|Any CPU
 		{24F2DD0E-DB2D-4256-BB4B-C707E691CB69}.Release|x86.ActiveCfg = Release|Any CPU
 		{24F2DD0E-DB2D-4256-BB4B-C707E691CB69}.Release|x86.Build.0 = Release|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Debug|x64.Build.0 = Debug|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Debug|x86.Build.0 = Debug|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Release|x64.ActiveCfg = Release|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Release|x64.Build.0 = Release|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Release|x86.ActiveCfg = Release|Any CPU
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -412,5 +428,7 @@ Global
 		{0E9CF482-7FA7-90EA-2BC5-0CCA9D7B78BC} = {4353066B-F410-E540-F593-55E469B78A5F}
 		{170F0D18-5DEB-4E32-B3B5-8213280081B8} = {0E9CF482-7FA7-90EA-2BC5-0CCA9D7B78BC}
 		{24F2DD0E-DB2D-4256-BB4B-C707E691CB69} = {11611205-4D54-3A9A-E26F-5650023A83B7}
+		{061CFA7D-CF5C-3D63-2132-D168BC63C05D} = {4353066B-F410-E540-F593-55E469B78A5F}
+		{4FFE71EB-21A1-4E91-A51C-405010D3D855} = {061CFA7D-CF5C-3D63-2132-D168BC63C05D}
 	EndGlobalSection
 EndGlobal
