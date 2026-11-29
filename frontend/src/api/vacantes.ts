@@ -96,8 +96,18 @@ export const propuestasPendientes = () => pedir<PropuestaHabilidad[]>('/api/habi
 /** Administrador: aprueba (puede corregir nombre y categoría) o rechaza. */
 export const aprobarHabilidad = (id: string, nombre: string, categoria: string) =>
   pedir<PropuestaHabilidad>(`/api/habilidades/${id}/aprobar`, { metodo: 'POST', cuerpo: { nombre, categoria } });
-export const rechazarHabilidad = (id: string) =>
-  pedir<PropuestaHabilidad>(`/api/habilidades/${id}/rechazar`, { metodo: 'POST' });
+/** HU-08.03: el rechazo exige un motivo de 5 a 500 caracteres; queda en vacantes.bitacora_moderacion. */
+export const rechazarHabilidad = (id: string, motivo: string) =>
+  pedir<PropuestaHabilidad>(`/api/habilidades/${id}/rechazar`, { metodo: 'POST', cuerpo: { motivo } });
+
+/** HU-08.03 c4: registro inmutable de decisiones del administrador. */
+export interface DecisionModeracion { id: string; entidadId: string; accion: string; motivo: string; fecha: string; }
+export const bitacoraHabilidades = () => pedir<DecisionModeracion[]>('/api/habilidades/bitacora');
+
+/** HU-08.03 c1: habilidades ya decididas, para poner nombre a la bitácora.
+ * (`?estado=` vacío llega como null y el servidor lo toma como «Pendiente», por eso se piden por separado.) */
+export const habilidadesModeradas = async () => (await Promise.all(['Aprobada', 'Rechazada'].map(estado =>
+  pedir<PropuestaHabilidad[]>(`/api/habilidades/moderacion?estado=${estado}`)))).flat();
 
 /** HU-03.03 c3: suma 30 días a la vigencia (desde hoy o desde la fecha de vencimiento, la que sea mayor). */
 export const renovarVacante = (id: string) => pedir<void>(`/api/vacantes/${id}/renovar`, { metodo: 'POST' });

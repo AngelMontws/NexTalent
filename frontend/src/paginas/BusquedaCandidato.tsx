@@ -34,6 +34,10 @@ const ControlesFiltros = ({ valor: valor, establecerValor: establecerValor, vaca
   /** Ejecuta la operación cantidad dentro del frontend. */
   const cantidad = (campo: Exclude<keyof FiltrosBusqueda, 'habilidades'>, choice: string | number) => vacantes.filter(elemento => cumpleFiltros(elemento, { ...valor, [campo]: choice }, termino)).length;
   const { catalogoHabilidades: catalogoHabilidades } = usarAplicacion();
+  /** HU-04.02 c1: vacantes que quedarían si además se marca esta habilidad (respeta los demás filtros). */
+  const cantidadHabilidad = (nombre: string) => valor.habilidades.includes(nombre)
+    ? vacantes.filter(elemento => cumpleFiltros(elemento, valor, termino)).length
+    : vacantes.filter(elemento => cumpleFiltros(elemento, { ...valor, habilidades: [...valor.habilidades, nombre] }, termino)).length;
   // Las ubicaciones salen de las vacantes publicadas, escritas tal como las guarda el servidor.
   const ubicaciones = [...new Set(vacantes.map(elemento => elemento.ubicacion))].sort((a, b) => a.localeCompare(b, 'es'));
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
@@ -44,7 +48,7 @@ const ControlesFiltros = ({ valor: valor, establecerValor: establecerValor, vaca
     <fieldset className="min-w-0"><legend className="etiqueta-campo">Habilidades</legend>
       <p className="mb-2 text-xs leading-5 text-slate-500">Selecciona varias; la vacante debe incluir todas las elegidas.</p>
       <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700" aria-label="Filtrar por varias habilidades">
-        {catalogoHabilidades.map(nombre => <label key={nombre} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[#CD9901]" checked={valor.habilidades.includes(nombre)} onChange={evento => establecerValor({ ...valor, habilidades: evento.target.checked ? [...valor.habilidades, nombre] : valor.habilidades.filter(habilidad => habilidad !== nombre) })} /><span className="min-w-0 text-sm">{nombre}</span></label>)}
+        {catalogoHabilidades.map(nombre => <label key={nombre} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[#CD9901]" checked={valor.habilidades.includes(nombre)} onChange={evento => establecerValor({ ...valor, habilidades: evento.target.checked ? [...valor.habilidades, nombre] : valor.habilidades.filter(habilidad => habilidad !== nombre) })} /><span className="min-w-0 flex-1 text-sm">{nombre}</span><span className="shrink-0 text-xs tabular-nums text-slate-400">{cantidadHabilidad(nombre)}</span></label>)}
       </div>
       {valor.habilidades.length > 0 && <p className="mt-2 text-xs font-medium">{valor.habilidades.length} habilidad(es) seleccionada(s)</p>}
     </fieldset>
