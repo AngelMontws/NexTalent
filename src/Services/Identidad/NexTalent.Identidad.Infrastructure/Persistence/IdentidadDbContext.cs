@@ -18,6 +18,7 @@ public sealed class IdentidadDbContext(DbContextOptions<IdentidadDbContext> opti
     public DbSet<FormacionAcademica> FormacionAcademica => Set<FormacionAcademica>();
     public DbSet<Reclutador> Reclutadores => Set<Reclutador>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<TokenVerificacionCorreo> TokensVerificacionCorreo => Set<TokenVerificacionCorreo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,5 +37,6 @@ public sealed class IdentidadDbContext(DbContextOptions<IdentidadDbContext> opti
         modelBuilder.ApplyConfiguration(new FormacionAcademicaConfiguration());
         modelBuilder.ApplyConfiguration(new ReclutadorConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new TokenVerificacionCorreoConfiguration());
     }
 }

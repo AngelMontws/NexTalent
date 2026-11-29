@@ -16,6 +16,7 @@ public class EventosTests
             TiposSalario.Neto, Fecha, Fecha.AddDays(30), [], 4),
         new VacanteCerrada(Id(), Fecha, Id(), Id(), "Puesto", CausasCierre.Caducidad, Fecha, 5),
         new PostulacionCreada(Id(), Fecha, Id(), "F-1", Id(), Id(), Id(), "Diseño", "Empresa", Fecha),
+        new VerificacionCorreoSolicitada(Id(), Fecha, Id(), "nuevo@nextalent.mx", "tok_abc123", Fecha.AddHours(24)),
         new VacantePorVencer(Id(), Fecha, Id(), Id(), Id(), "Puesto", Fecha.AddDays(3)),
         new EstatusCambiado(Id(), Fecha, Id(), "F-1", Id(), Id(), Id(), "Diseño", "Empresa",
             Estados.Enviada, Estados.Vista, CausasCambio.PerfilAbierto, Fecha, 2),

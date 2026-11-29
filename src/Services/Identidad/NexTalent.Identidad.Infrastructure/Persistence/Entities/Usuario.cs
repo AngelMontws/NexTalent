@@ -20,4 +20,5 @@ public sealed class Usuario
     public Candidato? Candidato { get; set; }
     public Reclutador? Reclutador { get; set; }
     public List<RefreshToken> RefreshTokens { get; set; } = [];
+    public List<TokenVerificacionCorreo> TokensVerificacionCorreo { get; set; } = [];
 }

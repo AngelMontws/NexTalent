@@ -10,3 +10,15 @@ public sealed record CuentaBloqueada(
     Guid UsuarioId,
     string Email,
     DateTimeOffset BloqueadoHasta);
+
+/// <summary>
+/// Identidad la publica al registrar un usuario o solicitar un nuevo enlace de verificacion (HU-01.01 c3).
+/// Contiene correo y token en claro: solo la consume Notificaciones y no se registra en logs.
+/// </summary>
+public sealed record VerificacionCorreoSolicitada(
+    Guid EventoId,
+    DateTimeOffset OcurridoEn,
+    Guid UsuarioId,
+    string Email,
+    string Token,
+    DateTimeOffset ExpiraEn);

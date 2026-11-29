@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NexTalent.Identidad.Application.Auth;
+using NexTalent.Identidad.Infrastructure.Auth;
 using NexTalent.Identidad.Infrastructure.Registro;
 
 namespace NexTalent.Identidad.Api.Controllers;
@@ -10,6 +12,9 @@ public sealed record SolicitudLogin(
     [Required(AllowEmptyStrings = false), MaxLength(256)] string Password);
 
 public sealed record RespuestaLogin(string AccessToken);
+
+public sealed record SolicitudReenvioVerificacion(
+    [Required(AllowEmptyStrings = false), EmailAddress, MaxLength(256)] string Email);
 
 /// <summary>Por el gateway: /api/auth/**.</summary>
 [ApiController]
@@ -64,5 +69,53 @@ public sealed class AuthController(IServiceProvider servicios, ILogger<AuthContr
             }),
             _ => ValidationProblem(new ValidationProblemDetails(r.Errores!))
         };
+    }
+
+    /// <summary>HU-01.01 c3: valida el token de 24 h y marca email_verificado = 1.</summary>
+    [HttpGet("verificar")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Verificar([FromQuery] string? token, CancellationToken ct)
+    {
+        if (servicios.GetService<ServicioVerificacionCorreo>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        return await servicio.VerificarAsync(token, ct) switch
+        {
+            ResultadoVerificacionCorreo.Verificado => Ok(new
+            {
+                verificado = true,
+                mensaje = "Correo verificado correctamente."
+            }),
+            ResultadoVerificacionCorreo.YaUsado => Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Este enlace de verificación ya fue utilizado."
+            }),
+            ResultadoVerificacionCorreo.Expirado => Problem(
+                statusCode: StatusCodes.Status410Gone,
+                title: "El enlace de verificación expiró (vigencia de 24 horas). Solicita uno nuevo."),
+            _ => Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "El enlace de verificación no es válido.")
+        };
+    }
+
+    /// <summary>Solicita un nuevo enlace de verificación (respuesta neutra para no revelar cuentas).</summary>
+    [HttpPost("verificar/reenviar")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ReenviarVerificacion(SolicitudReenvioVerificacion solicitud, CancellationToken ct)
+    {
+        if (servicios.GetService<ServicioVerificacionCorreo>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        await servicio.SolicitarReenvioAsync(solicitud.Email, ct);
+        return Accepted(new
+        {
+            mensaje = "Si el correo existe y aún no está verificado, enviaremos un nuevo enlace válido por 24 horas."
+        });
     }
 }
