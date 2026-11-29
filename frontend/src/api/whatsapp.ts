@@ -11,6 +11,9 @@ export interface MensajeSimulado { id: string; telefono: string; plantilla: stri
 export const solicitarCodigo = (numero: string, aceptaAvisos: boolean) =>
   pedir<Respuesta>('/whatsapp/vincular', { metodo: 'POST', cuerpo: { numero, aceptaAvisos } });
 
+/** Si el número ya está vinculado (para mostrarlo al volver a "Mi cuenta"). */
+export const estadoVinculacion = () => pedir<{ vinculado: boolean; numero: string | null }>('/whatsapp/vinculacion');
+
 export const verificarCodigo = (codigo: string) =>
   pedir<Respuesta>('/whatsapp/verificar', { metodo: 'POST', cuerpo: { codigo } });
 

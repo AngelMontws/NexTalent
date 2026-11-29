@@ -3,10 +3,10 @@
  * HU-07.01: vincula el celular con un código de 6 dígitos que llega por WhatsApp.
  * Sin el consentimiento marcado no se envía nada. Para darse de baja se responde BAJA en WhatsApp.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, MessageCircle, Send, ShieldCheck } from 'lucide-react';
 import { mensajeDeError } from '../api/cliente';
-import { mensajesSimulador, solicitarCodigo, verificarCodigo } from '../api/whatsapp';
+import { estadoVinculacion, mensajesSimulador, solicitarCodigo, verificarCodigo } from '../api/whatsapp';
 import type { RolUsuario } from '../tipos';
 
 type Paso = 'numero' | 'codigo' | 'vinculado';
@@ -24,6 +24,18 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
   const [codigoSimulado, establecerCodigoSimulado] = useState('');
 
   const limpio = celular.replace(/\D/g, '');
+
+  // Al entrar, pregunta al servidor si ya hay un número vinculado.
+  useEffect(() => {
+    let vigente = true;
+    estadoVinculacion().then(estado => {
+      if (!vigente || !estado.vinculado) return;
+      if (estado.numero) establecerCelular(estado.numero);
+      establecerMensaje(`Tu WhatsApp ${estado.numero ? `terminado en ${estado.numero.slice(-4)} ` : ''}está vinculado.`);
+      establecerPaso('vinculado');
+    }).catch(() => { /* Si Notificaciones no responde, se puede vincular normalmente. */ });
+    return () => { vigente = false; };
+  }, []);
 
   /** Pide el código. El servidor valida el número y el límite de reenvíos. */
   const pedirCodigo = async () => {
@@ -62,7 +74,7 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
   return <section className="panel min-w-0 p-5 sm:p-7">
     <div className="flex items-start gap-3"><MessageCircle className="mt-1 shrink-0 text-[#9A7100] dark:text-[#D4AF36]" size={22} /><div><h2 className="text-lg font-bold">Avisos de WhatsApp</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-300">{rol === 'candidato' ? 'Recibe los cambios de tus postulaciones en tu celular.' : 'Recibe un aviso cuando una persona se postule a tus vacantes.'}</p></div></div>
 
-    {paso === 'vinculado' ? <div role="status" className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircle2 size={20} className="shrink-0" /><div><p className="font-semibold">{mensaje}</p><p className="mt-1 text-xs">Para dejar de recibir avisos, responde <strong>BAJA</strong> en el chat de WhatsApp de NexTalent.</p></div></div> : <div className="mt-5 space-y-4">
+    {paso === 'vinculado' ? <div role="status" className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircle2 size={20} className="shrink-0" /><div><p className="font-semibold">{mensaje}</p><p className="mt-1 text-xs">Para dejar de recibir avisos, responde <strong>BAJA</strong> en el chat de WhatsApp de NexTalent.</p><button type="button" className="mt-2 text-xs font-semibold underline" onClick={() => { establecerPaso('numero'); establecerMensaje(''); establecerCodigo(''); establecerAcepta(false); }}>Cambiar número</button></div></div> : <div className="mt-5 space-y-4">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="block"><span className="etiqueta-campo">Celular (10 dígitos)</span><input className="campo" type="tel" inputMode="numeric" value={celular} onChange={evento => establecerCelular(evento.target.value)} placeholder="55 1234 5678" disabled={paso === 'codigo'} /></label>
         {paso === 'codigo' && <button type="button" className="boton-discreto !text-xs" onClick={() => { establecerPaso('numero'); establecerCodigo(''); establecerMensaje(''); }}>Cambiar número</button>}

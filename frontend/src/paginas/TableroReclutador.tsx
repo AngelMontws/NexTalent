@@ -47,6 +47,10 @@ export default function TableroReclutador({ alPublicar: alPublicar }: { alPublic
   // HU-06.03: confirmación de la acción masiva y mensaje editable para los candidatos.
   const [confirmacionAbierta, establecerConfirmacionAbierta] = useState(false);
   const [mensajeCandidatos, establecerMensajeCandidatos] = useState(MENSAJE_DESCARTE);
+  // HU-06.02: descartar o reactivar pide el motivo en una ventana (también al arrastrar la tarjeta).
+  const [pendiente, establecerPendiente] = useState<{ ids: string[]; estado: EstadoPostulacion; reactiva: boolean; mensaje?: string } | null>(null);
+  const [motivo, establecerMotivo] = useState('');
+  const [mensajeIndividual, establecerMensajeIndividual] = useState(MENSAJE_DESCARTE);
   const todas = useMemo(() => postulaciones.filter(elemento => elemento.idVacante === vacanteActual?.identificador), [postulaciones, vacanteActual?.identificador]);
   const filtradas = useMemo(() => todas.filter(elemento => `${elemento.nombreCandidato} ${elemento.folio} ${elemento.habilidadesCandidato.join(' ')}`.toLowerCase().includes(busqueda.toLowerCase())
     && (!habilidadFiltro || elemento.habilidadesCandidato.includes(habilidadFiltro))
@@ -58,14 +62,26 @@ export default function TableroReclutador({ alPublicar: alPublicar }: { alPublic
   /** Ejecuta la operación alternarSeleccion dentro del frontend. */
   const alternarSeleccion = (identificador: string) => establecerSeleccionadas(anterior => anterior.includes(identificador) ? anterior.filter(valor => valor !== identificador) : [...anterior, identificador]);
   /** Ejecuta la operación cambiarEstado dentro del frontend. */
-  const cambiarEstado = async (identificadores: string[], estado: EstadoPostulacion, mensajeCandidato?: string) => {
-    // Reactivar a alguien descartado exige un motivo (queda en el historial, no se le muestra al candidato).
+  const cambiarEstado = async (identificadores: string[], estado: EstadoPostulacion, mensajeCandidato?: string, motivoDado?: string) => {
     const reactiva = estado !== 'No seleccionado' && postulaciones.some(p => identificadores.includes(p.identificador) && p.estado === 'No seleccionado');
-    const motivo = reactiva ? window.prompt('Motivo de la reactivación (obligatorio):')?.trim() : undefined;
-    if (reactiva && !motivo) return;
+    // Descartar uno a uno (lista o arrastre) o reactivar: primero se pide el motivo. La acción masiva ya trae su mensaje.
+    const pideMotivo = reactiva || (estado === 'No seleccionado' && mensajeCandidato === undefined);
+    if (pideMotivo && motivoDado === undefined) {
+      establecerMotivo(''); establecerMensajeIndividual(MENSAJE_DESCARTE);
+      establecerPendiente({ ids: identificadores, estado, reactiva, mensaje: mensajeCandidato });
+      return;
+    }
     establecerSeleccionadas([]);
-    await moverPostulaciones(identificadores, estado, motivo, mensajeCandidato);
+    await moverPostulaciones(identificadores, estado, motivoDado, mensajeCandidato);
   };
+  /** Confirma la ventana del motivo y hace el movimiento. */
+  const confirmarPendiente = () => {
+    if (!pendiente || !motivo.trim()) return;
+    const mensaje = pendiente.reactiva ? pendiente.mensaje : mensajeIndividual.trim() || undefined;
+    establecerPendiente(null);
+    void cambiarEstado(pendiente.ids, pendiente.estado, mensaje, motivo.trim());
+  };
+  const nombresPendientes = pendiente ? postulaciones.filter(p => pendiente.ids.includes(p.identificador)).map(p => p.nombreCandidato) : [];
   /** Abre el detalle; si estaba "Enviada", el servidor la pasa a "Vista". */
   const abrirCandidato = (identificador: string) => { establecerCandidatoAbierto(identificador); void abrirPerfilCandidato(identificador); };
   /** Ejecuta la operación soltarTarjeta dentro del frontend. */
@@ -92,6 +108,12 @@ export default function TableroReclutador({ alPublicar: alPublicar }: { alPublic
       <p className="text-sm">Vas a mover <strong>{seleccionadas.length} postulación{seleccionadas.length !== 1 ? 'es' : ''}</strong> a <strong>«{estadoDestino}»</strong>. Cada una se valida por separado y queda en su historial; cada candidato recibe su propio aviso.</p>
       {estadoDestino === 'No seleccionado' && <label className="block"><span className="etiqueta-campo">Mensaje para los candidatos (llega por correo)</span><textarea className="campo min-h-28" maxLength={500} value={mensajeCandidatos} onChange={evento => establecerMensajeCandidatos(evento.target.value)} /><span className="mt-1 block text-right text-xs text-slate-400">{mensajeCandidatos.length}/500</span></label>}
       <div className="flex flex-wrap justify-end gap-2"><button type="button" className="boton-secundario" onClick={() => establecerConfirmacionAbierta(false)}>Cancelar</button><button type="button" className="boton-principal" onClick={() => { establecerConfirmacionAbierta(false); void cambiarEstado(seleccionadas, estadoDestino, estadoDestino === 'No seleccionado' ? mensajeCandidatos.trim() : undefined); }}>Mover {seleccionadas.length}</button></div>
+    </div></VentanaModal>}
+    {pendiente && <VentanaModal titulo={pendiente.reactiva ? 'Reactivar candidato' : 'Descartar candidato'} narrow onClose={() => establecerPendiente(null)}><div className="space-y-4">
+      <p className="text-sm">Vas a mover {nombresPendientes.length === 1 ? <strong>{nombresPendientes[0]}</strong> : <strong>{nombresPendientes.length} postulaciones</strong>} a <strong>«{pendiente.estado}»</strong>.</p>
+      <label className="block"><span className="etiqueta-campo">{pendiente.reactiva ? '¿Por qué se reconsidera? *' : 'Motivo del descarte *'}</span><textarea autoFocus className="campo min-h-24" maxLength={300} value={motivo} onChange={evento => establecerMotivo(evento.target.value)} placeholder={pendiente.reactiva ? 'Ejemplo: se reconsidera por su experiencia en SQL' : 'Ejemplo: no cumple el nivel de C# requerido'} /><span className="mt-1 flex justify-between text-xs text-slate-400"><span>Queda en el historial; el candidato no lo ve.</span><span>{motivo.length}/300</span></span></label>
+      {!pendiente.reactiva && <label className="block"><span className="etiqueta-campo">Mensaje para el candidato (llega por correo)</span><textarea className="campo min-h-24" maxLength={500} value={mensajeIndividual} onChange={evento => establecerMensajeIndividual(evento.target.value)} /><span className="mt-1 block text-right text-xs text-slate-400">{mensajeIndividual.length}/500</span></label>}
+      <div className="flex flex-wrap justify-end gap-2"><button type="button" className="boton-secundario" onClick={() => establecerPendiente(null)}>Cancelar</button><button type="button" className="boton-principal" disabled={!motivo.trim()} onClick={confirmarPendiente}>{pendiente.reactiva ? 'Reactivar' : 'Descartar'}</button></div>
     </div></VentanaModal>}
   </div>;
 }

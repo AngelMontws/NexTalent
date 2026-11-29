@@ -2,10 +2,11 @@
  * NexTalent — ContextoAplicacion
  * Guarda la sesión y el estado compartido de vacantes, postulaciones, perfiles y avisos.
  * Las postulaciones vienen de Postulaciones (Backend 2) y se actualizan solas por SignalR.
- * Vacantes y el catálogo de habilidades vienen de Vacantes (Backend 1). Los perfiles siguen locales.
+ * Vacantes y el catálogo vienen de Vacantes; el perfil del candidato, de Identidad (Backend 1).
+ * En el navegador solo quedan las preferencias que el servidor todavía no guarda (WhatsApp, foto).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { perfilInicial } from '../datos';
+import * as apiPerfil from '../api/perfil';
 import * as apiVacantes from '../api/vacantes';
 import { ErrorApi, mensajeDeError, registrarAlVencerSesion } from '../api/cliente';
 import * as apiNotificaciones from '../api/notificaciones';
@@ -22,6 +23,10 @@ interface EstadoAplicacion {
   vacantes: Vacante[];
   /** Nombres del catálogo de habilidades aprobadas, en orden alfabético. */
   catalogoHabilidades: string[];
+  /** Categorías que ya usa el catálogo (para proponer una habilidad). */
+  categoriasHabilidades: string[];
+  /** Vuelve a pedir catálogo y vacantes (por ejemplo, después de aprobar una habilidad). */
+  recargarCatalogo: () => Promise<void>;
   postulaciones: Postulacion[];
   cargandoPostulaciones: boolean;
   perfil: PerfilUsuario;
@@ -55,21 +60,23 @@ const leerJson = <T,>(clave: string, valor: T): T => {
 const guardarJson = (clave: string, valor: unknown) => {
   try { localStorage.setItem(clave, JSON.stringify(valor)); } catch { /* El navegador puede bloquear el almacenamiento local. */ }
 };
-/** Nombre provisional a partir del correo, mientras Identidad no devuelva el perfil. */
+/** Nombre provisional a partir del correo, mientras llega el perfil de Identidad. */
 const nombreDesdeCorreo = (correo: string) => correo.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, letra => letra.toUpperCase()) || 'Usuario';
 
 /** Comparte los datos y las acciones con todas las pantallas. */
 export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   const [sesion, establecerSesion] = useState<Sesion | null>(leerSesionGuardada);
   const [vacantes, establecerVacantes] = useState<Vacante[]>([]);
-  const [habilidades, establecerHabilidades] = useState<{ id: string; nombre: string }[]>([]);
+  const [habilidades, establecerHabilidades] = useState<apiVacantes.HabilidadServidor[]>([]);
   const [postulaciones, establecerPostulaciones] = useState<Postulacion[]>([]);
   const [cargandoPostulaciones, establecerCargando] = useState(false);
+  const [perfilServidor, establecerPerfilServidor] = useState<apiPerfil.PerfilServidor | null>(null);
   const [perfilesLocales, establecerPerfilesLocales] = useState<Record<string, Partial<PerfilUsuario>>>(() => leerJson(CLAVE_PERFILES, {}));
   const [notificacionesReclutador, establecerNotificacionesReclutador] = useState<NotificacionReclutador[]>([]);
   const [avisoTemporal, establecerAvisoTemporal] = useState<string | null>(null);
 
   const catalogoHabilidades = useMemo(() => habilidades.map(h => h.nombre), [habilidades]);
+  const categoriasHabilidades = useMemo(() => [...new Set(habilidades.map(h => h.categoria))].sort((a, b) => a.localeCompare(b, 'es')), [habilidades]);
   const idCandidatoActual = sesion?.idUsuario ?? '';
   const idEmpresaActual = sesion?.idEmpresa ?? null;
   const empresaActual = vacantes.find(v => v.idEmpresa === idEmpresaActual)?.empresa ?? 'Mi empresa';
@@ -78,16 +85,21 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   useEffect(() => { if (!avisoTemporal) return; const temporizador = window.setTimeout(() => establecerAvisoTemporal(null), 4400); return () => window.clearTimeout(temporizador); }, [avisoTemporal]);
   useEffect(() => guardarJson(CLAVE_PERFILES, perfilesLocales), [perfilesLocales]);
 
-  /** Datos públicos del perfil: base + lo editado en este navegador. Nunca se guardan CURP, domicilio ni foto. */
+  /**
+   * Perfil en pantalla: lo que diga Identidad manda sobre lo guardado en el navegador.
+   * Depende de habilidades para traducir los GUID a nombres en cuanto llega el catálogo.
+   */
   const perfil: PerfilUsuario = useMemo(() => ({
-    ...perfilInicial, identificador: idCandidatoActual, correo: sesion?.correo ?? '', celular: '',
-    nombre: sesion ? nombreDesdeCorreo(sesion.correo) : perfilInicial.nombre, titulo: '',
-    ...(perfilesLocales[idCandidatoActual] ?? {})
-  }), [sesion, idCandidatoActual, perfilesLocales]);
+    identificador: idCandidatoActual, correo: sesion?.correo ?? '', celular: '', ubicacion: '', titulo: '',
+    habilidades: [], aceptaWhatsapp: false, nombre: sesion ? nombreDesdeCorreo(sesion.correo) : '',
+    ...(perfilesLocales[idCandidatoActual] ?? {}),
+    ...(perfilServidor ? apiPerfil.aPantalla(perfilServidor, apiVacantes.nombreDeHabilidad) : {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [sesion, idCandidatoActual, perfilesLocales, perfilServidor, habilidades]);
 
   const entrar = useCallback((nueva: Sesion) => { guardarSesion(nueva); establecerSesion(nueva); }, []);
   const salir = useCallback(() => {
-    borrarSesion(); establecerSesion(null); establecerPostulaciones([]); establecerNotificacionesReclutador([]);
+    borrarSesion(); establecerSesion(null); establecerPostulaciones([]); establecerNotificacionesReclutador([]); establecerPerfilServidor(null);
   }, []);
   // Si el backend responde 401 (token vencido), se regresa al inicio de sesión.
   useEffect(() => registrarAlVencerSesion(() => { salir(); notificar('Tu sesión terminó. Vuelve a iniciar sesión.'); }), [salir, notificar]);
@@ -109,27 +121,53 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   vacantesRef.current = vacantes;
   useEffect(() => { primeraCarga.current = recargarVacantes(); }, [recargarVacantes]);
 
+  /** HU-02.01: el candidato ve su perfil real (nombre, ubicación y habilidades con nivel). */
+  useEffect(() => {
+    if (sesion?.rol !== 'candidato') { establecerPerfilServidor(null); return; }
+    let vigente = true;
+    apiPerfil.obtenerMiPerfil()
+      .then(datos => { if (vigente) establecerPerfilServidor(datos); })
+      .catch(error => { if (vigente) notificar(mensajeDeError(error)); });
+    return () => { vigente = false; };
+  }, [sesion, notificar]);
+
+  /** Nombre y ubicación de cada candidato para el reclutador; se piden una sola vez por candidato. */
+  const perfilesCandidatos = useRef(new Map<string, Promise<apiPerfil.PerfilServidor | null>>());
+  const completarCandidatos = useCallback(async (lista: Postulacion[]) => {
+    const cache = perfilesCandidatos.current;
+    for (const id of new Set(lista.map(p => p.idCandidato))) {
+      if (!cache.has(id)) cache.set(id, apiPerfil.obtenerPerfilCandidato(id).catch(() => null));
+    }
+    return Promise.all(lista.map(async p => {
+      const datos = await cache.get(p.idCandidato);
+      return datos ? { ...p, nombreCandidato: apiPerfil.nombreCompleto(datos), ubicacionCandidato: datos.ubicacion ?? '' } : p;
+    }));
+  }, []);
+
   /** Trae del servidor las postulaciones de la persona o de las vacantes de su empresa. */
   const nombrePerfil = perfil.nombre;
   const recargar = useCallback(async () => {
     if (!sesion) return;
     establecerCargando(true);
     try {
-      if (sesion.rol === 'candidato') {
+      if (sesion.rol === 'administrador') {
+        // El administrador modera el catálogo; no tiene postulaciones.
+        establecerPostulaciones([]);
+      } else if (sesion.rol === 'candidato') {
         establecerPostulaciones(await apiPostulaciones.listarMias(sesion.idUsuario, nombrePerfil));
       } else {
         // El reclutador ve las postulaciones de las vacantes publicadas de su empresa.
         await primeraCarga.current;
         const propias = vacantesRef.current.filter(v => v.idEmpresa === sesion.idEmpresa);
         const listas = await Promise.all(propias.map(v => apiPostulaciones.listarCandidatos(v.identificador).catch(() => [])));
-        establecerPostulaciones(listas.flat());
+        establecerPostulaciones(await completarCandidatos(listas.flat()));
       }
     } catch (error) {
       notificar(mensajeDeError(error));
     } finally {
       establecerCargando(false);
     }
-  }, [sesion, nombrePerfil, notificar]);
+  }, [sesion, nombrePerfil, notificar, completarCandidatos]);
   useEffect(() => { void recargar(); }, [recargar]);
 
   /** NT-041: la bandeja del reclutador vive en Notificaciones; aquí solo se muestra. */
@@ -154,7 +192,7 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   const recargarBandejaRef = useRef(recargarBandeja);
   recargarBandejaRef.current = recargarBandeja;
   useEffect(() => {
-    if (!sesion) return;
+    if (!sesion || sesion.rol === 'administrador') return;
     return conectarTiempoReal(sesion.token, {
       alCambiarEstatus: aviso => {
         void recargarRef.current();
@@ -219,13 +257,20 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
     }
   }, [notificar, habilidades]);
 
-  /** TEMPORAL: datos no sensibles del perfil en este navegador, hasta que exista la API de perfiles. */
+  /** Preferencias que Identidad aún no guarda (por ejemplo, WhatsApp). Nunca CURP, domicilio, foto ni celular. */
   const actualizarPerfil = useCallback((siguiente: Partial<PerfilUsuario>) => {
     if (!idCandidatoActual) return;
     const { curp: _curp, calle: _calle, numeroExterior: _numero, colonia: _colonia, codigoPostal: _cp, datosFotografia: _foto, celular: _celular, ...seguro } = siguiente;
     establecerPerfilesLocales(anteriores => ({ ...anteriores, [idCandidatoActual]: { ...anteriores[idCandidatoActual], ...seguro } }));
   }, [idCandidatoActual]);
-  const guardarPerfil = useCallback((siguiente: Partial<PerfilUsuario>) => { actualizarPerfil(siguiente); notificar('Cambios de perfil guardados en este navegador'); }, [actualizarPerfil, notificar]);
+  /** Datos personales, CURP, domicilio y habilidades se guardan en Identidad; la foto, en el navegador. */
+  const guardarPerfil = useCallback((siguiente: Partial<PerfilUsuario>) => {
+    actualizarPerfil(siguiente);
+    if (!perfilServidor) { notificar('Cambios de perfil guardados en este navegador'); return; }
+    apiPerfil.guardarMiPerfil(perfilServidor, siguiente, new Map(habilidades.map(h => [h.nombre, h.id])))
+      .then(datos => { establecerPerfilServidor(datos); notificar('Perfil guardado'); })
+      .catch(error => notificar(mensajeDeError(error)));
+  }, [actualizarPerfil, notificar, perfilServidor, habilidades]);
 
   const [preferenciasEditadas, establecerPreferenciasEditadas] = useState<Partial<PreferenciasReclutador>>({});
   const preferenciasReclutador: PreferenciasReclutador = useMemo(() => ({
@@ -249,10 +294,10 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   }, [notificar]);
 
   const valor = useMemo<EstadoAplicacion>(() => ({
-    sesion, entrar, salir, vacantes, catalogoHabilidades, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual,
+    sesion, entrar, salir, vacantes, catalogoHabilidades, categoriasHabilidades, recargarCatalogo: recargarVacantes, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual,
     postular, publicar, moverPostulaciones, abrirPerfilCandidato, actualizarPerfil, guardarPerfil,
     preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar
-  }), [sesion, entrar, salir, vacantes, catalogoHabilidades, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual,
+  }), [sesion, entrar, salir, vacantes, catalogoHabilidades, categoriasHabilidades, recargarVacantes, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual,
     postular, publicar, moverPostulaciones, abrirPerfilCandidato, actualizarPerfil, guardarPerfil,
     preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar]);
   return <ContextoAplicacion.Provider value={valor}>{children}</ContextoAplicacion.Provider>;

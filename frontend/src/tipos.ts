@@ -12,7 +12,7 @@ export type NivelHabilidad = 'Básico' | 'Intermedio' | 'Avanzado';
 /** Establece la estructura de datos de EstadoPostulacion. */
 export type EstadoPostulacion = 'Enviada' | 'Vista' | 'En revisión' | 'Entrevista' | 'Oferta / Contratado' | 'No seleccionado';
 /** Establece la estructura de datos de RolUsuario. */
-export type RolUsuario = 'candidato' | 'reclutador';
+export type RolUsuario = 'candidato' | 'reclutador' | 'administrador';
 
 /** Establece la estructura de datos de Habilidad. */
 export interface Habilidad { nombre: string; nivel: NivelHabilidad; }

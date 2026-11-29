@@ -5,7 +5,9 @@
  */
 import { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bell, BriefcaseBusiness, Check, CheckCircle2, Clock3, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { estaDisponible, formatearSalario, validarEnlaceEmpresa } from '../datos';
+import { calcularCoincidencia, estaDisponible, formatearSalario, validarEnlaceEmpresa } from '../datos';
+
+const NIVEL = { 'Básico': 1, 'Intermedio': 2, 'Avanzado': 3 } as const;
 import { usarAplicacion } from '../contexto/ContextoAplicacion';
 import type { Vacante, ModalidadVacante, JornadaVacante } from '../tipos';
 import { AvatarIniciales, TarjetaVacante, TituloPantalla, EmpresaVerificada } from '../componentes/ComponentesUI';
@@ -68,7 +70,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
     </div>
     <div className="max-h-none space-y-6 p-5 dark:text-slate-200 sm:p-6 2xl:max-h-[calc(100vh-520px)] 2xl:min-h-[280px] 2xl:overflow-auto">
       <section><h3 className="text-sm font-bold">Sobre esta oportunidad</h3><p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{vacante.descripcion}</p></section>
-      <section><h3 className="text-sm font-bold">Habilidades requeridas</h3><div className="mt-3 flex flex-wrap gap-2">{vacante.habilidades.map(elemento => <span key={elemento.nombre} className={`insignia ${perfil.habilidades.some(habilidadUsuario => habilidadUsuario.nombre === elemento.nombre) ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{perfil.habilidades.some(habilidadUsuario => habilidadUsuario.nombre === elemento.nombre) && <Check size={12} />} {elemento.nombre} · {elemento.nivel}</span>)}</div></section>
+      <section><h3 className="text-sm font-bold">Habilidades requeridas</h3><p className="mt-1 text-xs text-slate-500">Cumples {calcularCoincidencia(vacante, perfil.habilidades).coincidentes} de {vacante.habilidades.length} · <strong>{calcularCoincidencia(vacante, perfil.habilidades).porcentaje}% coincidencia</strong>. En verde, las que tienes con el nivel pedido o mayor.</p><div className="mt-3 flex flex-wrap gap-2">{vacante.habilidades.map(elemento => { const cumple = perfil.habilidades.some(propia => propia.nombre === elemento.nombre && NIVEL[propia.nivel] >= NIVEL[elemento.nivel]); return <span key={elemento.nombre} className={`insignia ${cumple ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>{cumple && <Check size={12} />} {elemento.nombre} · {elemento.nivel}</span>; })}</div></section>
       <section><h3 className="text-sm font-bold">Lo que harás</h3><ul className="mt-2 list-inside list-disc space-y-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{vacante.responsabilidades.map(elemento => <li key={elemento}>{elemento}</li>)}</ul></section>
       <section><h3 className="text-sm font-bold">Beneficios</h3><ul className="mt-2 space-y-2">{vacante.prestaciones.map(b => <li key={b} className="flex gap-2 text-sm text-slate-600 dark:text-slate-300"><Check size={16} className="shrink-0 text-emerald-600" />{b}</li>)}</ul></section>
       <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="text-emerald-600" size={17} /> Empresa verificada</div><p className="mt-1 text-xs text-slate-500">Índice de respuesta: <strong>{vacante.indiceRespuesta}%</strong> de postulaciones respondidas.</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><Clock3 size={12} /> Vacante activa hasta el {new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long' }).format(new Date(vacante.fechaVencimiento))}</p></div>
@@ -86,7 +88,7 @@ export default function BusquedaCandidato({ alVerPostulaciones: alVerPostulacion
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [filtrosAbiertos, establecerFiltrosAbiertos] = useState(false);
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
-  const [idSeleccionado, establecerIdSeleccionado] = useState<string>('job-1');
+  const [idSeleccionado, establecerIdSeleccionado] = useState<string>('');
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [detalleMovil, establecerDetalleMovil] = useState(false);
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.

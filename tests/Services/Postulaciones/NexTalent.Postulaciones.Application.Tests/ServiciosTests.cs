@@ -281,6 +281,21 @@ public class ServiciosTests
     }
 
     [Fact]
+    public async Task ListarCandidatos_IncluyeElHistorialCompletoEnOrden()
+    {
+        var r = await _candidatos.PostularAsync(_candidato, Vacante, Ct);
+        await _reclutadores.AbrirPerfilAsync(_reclutador, r.Id, Ct);
+        await _reclutadores.MoverAsync(_reclutador, r.Id, EstadoPostulacion.EnRevision, null, Ct);
+        await _reclutadores.MoverAsync(_reclutador, r.Id, EstadoPostulacion.Entrevista, null, Ct);
+
+        var candidato = Assert.Single(await _reclutadores.ListarCandidatosAsync(_reclutador, Vacante, Ct));
+
+        Assert.Equal(
+            [EstadoPostulacion.Enviada, EstadoPostulacion.Vista, EstadoPostulacion.EnRevision, EstadoPostulacion.Entrevista],
+            candidato.Historial.Select(h => h.Nuevo));
+    }
+
+    [Fact]
     public async Task Cierre_SoloPendientes_YRepetirNoHaceNada()
     {
         var oferta = new Usuario(Guid.NewGuid(), Usuario.RolCandidato, null);
