@@ -6,7 +6,9 @@
 import { pedir } from './cliente';
 import type { JornadaVacante, ModalidadVacante, NivelHabilidad, NuevaVacante, Vacante } from '../tipos';
 
-interface HabilidadServidor { id: string; nombre: string; categoria: string; }
+export interface HabilidadServidor { id: string; nombre: string; categoria: string; }
+/** HU-02.01 criterio 4. estado: Pendiente, Aprobada o Rechazada. */
+export interface PropuestaHabilidad { id: string; nombre: string; categoria: string; estado: 'Pendiente' | 'Aprobada' | 'Rechazada'; propuestaPor: string | null; }
 interface TarjetaServidor { id: string; }
 interface BusquedaServidor { pagina: number; tamanoPagina: number; total: number; items: TarjetaServidor[]; }
 interface DetalleServidor {
@@ -80,3 +82,19 @@ export async function publicarVacante(datos: NuevaVacante, idsPorNombre: Map<str
   });
   return desdeDetalle(await pedir<DetalleServidor>(`/api/vacantes/${creada.id}`, { sinToken: true }));
 }
+
+/** Propone una habilidad que no está en el catálogo; queda pendiente de un administrador. */
+export const proponerHabilidad = (nombre: string, categoria: string) =>
+  pedir<PropuestaHabilidad>('/api/habilidades/propuestas', { metodo: 'POST', cuerpo: { nombre, categoria } });
+
+/** Propuestas de la persona que inició sesión. */
+export const misPropuestas = () => pedir<PropuestaHabilidad[]>('/api/habilidades/propuestas/mias');
+
+/** Administrador: propuestas en espera. */
+export const propuestasPendientes = () => pedir<PropuestaHabilidad[]>('/api/habilidades/pendientes');
+
+/** Administrador: aprueba (puede corregir nombre y categoría) o rechaza. */
+export const aprobarHabilidad = (id: string, nombre: string, categoria: string) =>
+  pedir<PropuestaHabilidad>(`/api/habilidades/${id}/aprobar`, { metodo: 'POST', cuerpo: { nombre, categoria } });
+export const rechazarHabilidad = (id: string) =>
+  pedir<PropuestaHabilidad>(`/api/habilidades/${id}/rechazar`, { metodo: 'POST' });

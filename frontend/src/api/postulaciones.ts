@@ -29,6 +29,7 @@ interface Detalle { resumen: Resumen; historial: { anterior: EstadoServidor | nu
 interface CandidatoDeVacante {
   postulacionId: string; folio: string; candidatoId: string; estado: EstadoServidor; coincidenciaPct: number;
   habilidadesCumplidas: string[]; habilidadesFaltantes: string[]; creadaEn: string; etapaActualizadaEn: string;
+  historial?: { anterior: EstadoServidor | null; nuevo: EstadoServidor; fecha: string }[];
 }
 
 
@@ -55,7 +56,8 @@ function desdeCandidato(c: CandidatoDeVacante, idVacante: string): Postulacion {
     habilidadesCandidato: c.habilidadesCumplidas.map(nombreDeHabilidad),
     habilidadesFaltantes: c.habilidadesFaltantes.map(nombreDeHabilidad),
     estado: A_PANTALLA[c.estado], fechaCreacion: c.creadaEn, fechaActualizacion: c.etapaActualizadaEn,
-    historial: [{ estado: A_PANTALLA[c.estado], fecha: c.etapaActualizadaEn }],
+    // Todas las etapas en orden; si el servidor aún no lo manda, al menos la actual.
+    historial: c.historial?.length ? c.historial.map(paso => ({ estado: A_PANTALLA[paso.nuevo], fecha: paso.fecha })) : [{ estado: A_PANTALLA[c.estado], fecha: c.etapaActualizadaEn }],
     coincidencia: Math.round(c.coincidenciaPct)
   };
 }

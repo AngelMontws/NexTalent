@@ -4,6 +4,7 @@ namespace NexTalent.Postulaciones.Application;
 
 /// <summary>
 /// Cumplidas y faltantes usan la copia actual del perfil; el porcentaje es la instantanea al postularse.
+/// Historial: todas las etapas en orden, para que el reclutador vea la secuencia completa (HU-06.02).
 /// </summary>
 public sealed record CandidatoDeVacante(
     Guid PostulacionId,
@@ -14,7 +15,8 @@ public sealed record CandidatoDeVacante(
     IReadOnlyList<Guid> HabilidadesCumplidas,
     IReadOnlyList<Guid> HabilidadesFaltantes,
     DateTimeOffset CreadaEn,
-    DateTimeOffset EtapaActualizadaEn);
+    DateTimeOffset EtapaActualizadaEn,
+    IReadOnlyList<EtapaHistorial> Historial);
 
 /// <summary>HU-06.01 y HU-06.02.</summary>
 public sealed class ServicioReclutador(
@@ -99,6 +101,7 @@ public sealed class ServicioReclutador(
 
         return new CandidatoDeVacante(
             p.Id, p.Folio, p.CandidatoId, p.EstadoActual, p.CoincidenciaPct, [.. grupos[true]], [.. grupos[false]],
-            p.CreadaEn, p.EtapaActualizadaEn);
+            p.CreadaEn, p.EtapaActualizadaEn,
+            [.. p.Historial.OrderBy(c => c.Secuencia).Select(c => new EtapaHistorial(c.EstadoAnterior, c.EstadoNuevo, c.Fecha))]);
     }
 }

@@ -35,7 +35,7 @@ export function crearSesion(token: string, correo = ''): Sesion | null {
   const datos = leerDatosToken(token);
   if (!datos || typeof datos.sub !== 'string' || typeof datos.exp !== 'number') return null;
   const rol = String(datos.role ?? '').toLowerCase();
-  if (rol !== 'candidato' && rol !== 'reclutador') return null;
+  if (rol !== 'candidato' && rol !== 'reclutador' && rol !== 'administrador') return null;
   const expira = datos.exp * 1000;
   if (expira <= Date.now()) return null;
   return {
