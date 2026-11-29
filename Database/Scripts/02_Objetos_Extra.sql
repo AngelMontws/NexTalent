@@ -31,6 +31,18 @@ BEGIN
 END;
 GO
 
+IF SCHEMA_ID(N'HangFire') IS NULL
+BEGIN
+    EXEC(N'CREATE SCHEMA [HangFire]');
+END;
+GO
+
+IF SCHEMA_ID(N'HangFireVacantes') IS NULL
+BEGIN
+    EXEC(N'CREATE SCHEMA [HangFireVacantes]');
+END;
+GO
+
 /* ==========================================================================================
  * 1. ÍNDICES DE RENDIMIENTO RNF-01 (IDEMPOTENTES)
  * ========================================================================================== */
@@ -455,6 +467,16 @@ IF OBJECT_ID(N'[postulaciones].[historial_estado]', N'U') IS NOT NULL
 GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[notificaciones] TO [svc_notificaciones];
 GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CONTROL ON SCHEMA::[HangFire] TO [svc_notificaciones];
 GRANT CREATE TABLE TO [svc_notificaciones];
+-- Permisos de svc_vacantes: [vacantes] (con sp_BuscarVacantes y TVP, sin UPDATE/DELETE en bitacora_moderacion) y [HangFireVacantes] para PrepareSchemaIfNecessary.
+GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[vacantes] TO [svc_vacantes];
+IF OBJECT_ID(N'[vacantes].[sp_BuscarVacantes]', N'P') IS NOT NULL
+    GRANT EXECUTE ON OBJECT::[vacantes].[sp_BuscarVacantes] TO [svc_vacantes];
+IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NOT NULL
+    GRANT EXECUTE ON TYPE::[vacantes].[FiltroHabilidadTipo] TO [svc_vacantes];
+IF OBJECT_ID(N'[vacantes].[bitacora_moderacion]', N'U') IS NOT NULL
+    DENY UPDATE, DELETE ON OBJECT::[vacantes].[bitacora_moderacion] TO [svc_vacantes];
+GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CONTROL ON SCHEMA::[HangFireVacantes] TO [svc_vacantes];
+GRANT CREATE TABLE TO [svc_vacantes];
 
 -- Permisos de dba_migrator: uso exclusivo en CI/CD y mantenimiento.
 ALTER ROLE [db_ddladmin] ADD MEMBER [dba_migrator];
