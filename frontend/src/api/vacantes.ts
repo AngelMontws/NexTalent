@@ -134,3 +134,10 @@ export const vacantesReportadas = () => pedir<VacanteReportada[]>('/api/vacantes
 /** Aprobar: vuelve a publicarse (motivo opcional). Cerrar: motivo obligatorio; los candidatos pendientes reciben respuesta. */
 export const moderarVacante = (id: string, aprobar: boolean, motivo: string) =>
   pedir<unknown>(`/api/vacantes/moderacion/${id}/${aprobar ? 'aprobar' : 'rechazar'}`, { metodo: 'POST', cuerpo: { motivo: motivo.trim() || null } });
+
+/** HU-04.01 c1–c2: ids de las vacantes que encuentra la búsqueda de texto completo de Vacantes
+ * (título y descripción, sin importar acentos: «tecnico» encuentra «Técnico»). */
+export async function buscarIdsPorTexto(texto: string): Promise<Set<string>> {
+  const r = await pedir<BusquedaServidor>(`/api/vacantes?texto=${encodeURIComponent(texto.trim())}&tamanoPagina=50`, { sinToken: true });
+  return new Set(r.items.map(v => v.id));
+}
