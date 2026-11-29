@@ -125,3 +125,16 @@ public sealed record EstatusCambiado(
     DateTimeOffset CambiadoEn,
     int Secuencia,
     string? MensajeCandidato = null);
+
+/// <summary>
+/// HU-05.03 c3: Postulaciones recalcula el índice de respuesta de una empresa cada vez que se crea o cambia una
+/// postulación suya. Vacantes lo guarda en empresa_resumen para mostrarlo en las tarjetas y el detalle.
+/// Respondidas: salieron de «Enviada», sin contar los cierres automáticos por VacanteCerrada.
+/// </summary>
+public sealed record IndiceRespuestaActualizado(
+    Guid EventoId,
+    DateTimeOffset OcurridoEn,
+    Guid EmpresaId,
+    decimal IndiceRespuestaPct,
+    int TotalPostulaciones,
+    int PostulacionesRespondidas);

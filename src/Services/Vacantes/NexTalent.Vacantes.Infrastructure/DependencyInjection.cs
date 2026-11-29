@@ -54,6 +54,7 @@ public static class DependencyInjection
         });
 
         x.AddConsumer<EmpresaVerificadaConsumidor>();
+        x.AddConsumer<IndiceRespuestaActualizadoConsumidor>();
     }
 
     public static void UsarSqlServer(DbContextOptionsBuilder options, string connectionString) =>

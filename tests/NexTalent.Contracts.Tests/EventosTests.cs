@@ -17,7 +17,8 @@ public class EventosTests
         new VacanteCerrada(Id(), Fecha, Id(), Id(), "Puesto", CausasCierre.Caducidad, Fecha, 5),
         new PostulacionCreada(Id(), Fecha, Id(), "F-1", Id(), Id(), Id(), "Diseño", "Empresa", Fecha),
         new EstatusCambiado(Id(), Fecha, Id(), "F-1", Id(), Id(), Id(), "Diseño", "Empresa",
-            Estados.Enviada, Estados.Vista, CausasCambio.PerfilAbierto, Fecha, 2)
+            Estados.Enviada, Estados.Vista, CausasCambio.PerfilAbierto, Fecha, 2),
+        new IndiceRespuestaActualizado(Id(), Fecha, Id(), 66.67m, 3, 2)
     };
 
     [Theory]

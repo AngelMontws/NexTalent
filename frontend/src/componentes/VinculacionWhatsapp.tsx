@@ -27,6 +27,13 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
   const [alerta, establecerAlerta] = useState<MensajeSimulado | null>(null);
   const [respuestaSimulada, establecerRespuestaSimulada] = useState('');
   const [simulando, establecerSimulando] = useState(false);
+  // SOLO DESARROLLO: todo lo que «llegó» a tu WhatsApp (avisos de estado P-02, alertas P-01 y respuestas).
+  const [bandeja, establecerBandeja] = useState<MensajeSimulado[] | null>(null);
+  const verBandeja = async () => {
+    establecerError('');
+    try { establecerBandeja((await mensajesSimulador()).filter(m => m.plantilla !== 'codigo')); }
+    catch (falla) { establecerError(mensajeDeError(falla)); }
+  };
 
   const limpio = celular.replace(/\D/g, '');
 
@@ -129,6 +136,10 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
     {paso === 'vinculado' && rol === 'candidato' && <div className="mt-4 space-y-3">
       <label className="block"><span className="etiqueta-campo">Alertas de vacantes compatibles</span><select className="campo" value={frecuencia} onChange={evento => void guardarFrecuencia(evento.target.value as FrecuenciaAlertas)}><option value="Ninguna">No recibir alertas</option><option value="Diaria">Diaria (9:00 a. m.)</option><option value="Semanal">Semanal</option></select><span className="mt-1 block text-xs text-slate-500">Máximo 3 vacantes por mensaje, sin repetir las que ya te enviamos. Responde con «Postularme» para postularte desde WhatsApp.</span></label>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</p>}
+      {import.meta.env.DEV && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs dark:border-slate-700">
+        <button type="button" className="font-semibold text-[#956B00] underline dark:text-[#F6F0B3]" onClick={() => void verBandeja()}>Ver mensajes recibidos en WhatsApp (simulador, solo desarrollo)</button>
+        {bandeja && (bandeja.length === 0 ? <p className="mt-2 text-slate-500">Aún no te ha llegado ningún mensaje.</p> : <ul className="mt-3 max-h-80 space-y-2 overflow-y-auto">{bandeja.map(m => <li key={m.id} className="rounded-lg bg-[#E7F7DC] p-3 text-[13px] leading-5 text-slate-800 dark:bg-emerald-950 dark:text-emerald-100"><span className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{m.plantilla.startsWith('P-02') ? 'Aviso de estado' : m.plantilla === 'P-01' ? 'Alerta de vacantes' : 'Respuesta'}</span><span className="whitespace-pre-wrap">{m.texto}</span></li>)}</ul>)}
+      </div>}
       {import.meta.env.DEV && frecuencia !== 'Ninguna' && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs dark:border-slate-700">
         <button type="button" className="font-semibold text-[#956B00] underline disabled:opacity-50 dark:text-[#F6F0B3]" disabled={simulando} onClick={() => void simularAlerta()}>Enviar alerta ahora (simulador, solo desarrollo)</button>
         {alerta && <div className="mt-3 space-y-2"><pre className="whitespace-pre-wrap rounded-lg bg-[#E7F7DC] p-3 font-sans text-[13px] leading-5 text-slate-800 dark:bg-emerald-950 dark:text-emerald-100">{alerta.texto}</pre><div className="flex flex-wrap gap-2">{botones.map(b => <button key={b} type="button" className="boton-secundario !min-h-9 !text-xs" disabled={simulando} onClick={() => void simularBoton(b)}>{b}</button>)}</div></div>}

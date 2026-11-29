@@ -72,6 +72,7 @@ public static class DependencyInjection
         x.AddConsumer<VacanteCerradaConsumidor>();
         x.AddConsumer<PerfilHabilidadesActualizadoConsumidor>();
         x.AddConsumer<AvisosTiempoRealConsumidor>();
+        x.AddConsumer<IndiceRespuestaConsumidor>();
     }
 
     /// <summary>El historial de migraciones va en el esquema del servicio, para no chocar con los demas.</summary>

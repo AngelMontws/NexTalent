@@ -11,6 +11,9 @@ public interface IPostulacionRepositorio
     Task<Postulacion?> BuscarAsync(Guid candidatoId, Guid vacanteId, CancellationToken ct);
     Task<IReadOnlyList<Postulacion>> ListarPorCandidatoAsync(Guid candidatoId, CancellationToken ct);
     Task<IReadOnlyList<Postulacion>> ListarPorVacanteAsync(Guid vacanteId, CancellationToken ct);
+
+    /// <summary>HU-05.03 c3: todas las postulaciones a vacantes de la empresa, con su historial.</summary>
+    Task<IReadOnlyList<Postulacion>> ListarPorEmpresaAsync(Guid empresaId, CancellationToken ct);
     void Agregar(Postulacion postulacion);
 }
 

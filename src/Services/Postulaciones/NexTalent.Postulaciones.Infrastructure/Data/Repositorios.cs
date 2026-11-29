@@ -23,6 +23,12 @@ public sealed class PostulacionRepositorio(PostulacionesDbContext db) : IPostula
     public async Task<IReadOnlyList<Postulacion>> ListarPorVacanteAsync(Guid vacanteId, CancellationToken ct) =>
         await ConHistorial().Where(p => p.VacanteId == vacanteId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Postulacion>> ListarPorEmpresaAsync(Guid empresaId, CancellationToken ct)
+    {
+        var vacantes = db.Vacantes.Where(v => v.EmpresaId == empresaId).Select(v => v.VacanteId);
+        return await ConHistorial().Where(p => vacantes.Contains(p.VacanteId)).ToListAsync(ct);
+    }
+
     public void Agregar(Postulacion postulacion) => db.Postulaciones.Add(postulacion);
 
     private IQueryable<Postulacion> ConHistorial() => db.Postulaciones.Include(p => p.Historial).AsSplitQuery();
