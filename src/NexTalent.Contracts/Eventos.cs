@@ -147,3 +147,16 @@ public sealed record VacantePorVencer(
     Guid ReclutadorId,
     string Titulo,
     DateTimeOffset ExpiraEn);
+/// <summary>
+/// Vacantes la publica cuando un administrador aprueba o rechaza una vacante reportada (HU-08.03).
+/// Incluye ReclutadorId y Motivo para que Notificaciones envie el aviso por correo al reclutador.
+/// </summary>
+public sealed record VacanteModerada(
+    Guid EventoId,
+    DateTimeOffset OcurridoEn,
+    Guid VacanteId,
+    Guid EmpresaId,
+    Guid ReclutadorId,
+    string Titulo,
+    string Accion,
+    string Motivo);
