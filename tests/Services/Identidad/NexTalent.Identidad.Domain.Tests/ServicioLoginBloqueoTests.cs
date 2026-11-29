@@ -19,7 +19,13 @@ public sealed class ServicioLoginBloqueoTests
 
     private sealed class Emisor : IEmisorToken
     {
-        public string Emitir(DatosToken datos) => "token";
+        public DatosToken? Ultimo { get; private set; }
+
+        public string Emitir(DatosToken datos)
+        {
+            Ultimo = datos;
+            return "token";
+        }
     }
 
     private sealed class Bloqueo : IBloqueoCuentas
@@ -45,11 +51,16 @@ public sealed class ServicioLoginBloqueoTests
         public override DateTimeOffset GetUtcNow() => Ahora;
     }
 
-    private static UsuarioAutenticable Usuario(int intentos = 0, DateTime? bloqueadoHasta = null) =>
-        new(Guid.NewGuid(), "a@b.mx", "hash", "Candidato", null, intentos, bloqueadoHasta);
+    private static UsuarioAutenticable Usuario(
+        int intentos = 0,
+        DateTime? bloqueadoHasta = null,
+        string rol = "Candidato",
+        Guid? empresaId = null,
+        bool reclutadorAprobado = false) =>
+        new(Guid.NewGuid(), "a@b.mx", "hash", rol, empresaId, intentos, bloqueadoHasta, reclutadorAprobado);
 
-    private static ServicioLogin Crear(UsuarioAutenticable? u, bool passwordOk, Bloqueo b) =>
-        new(new Usuarios(u), new Verificador(passwordOk), new Emisor(), b, new Reloj());
+    private static ServicioLogin Crear(UsuarioAutenticable? u, bool passwordOk, Bloqueo b, Emisor? emisor = null) =>
+        new(new Usuarios(u), new Verificador(passwordOk), emisor ?? new Emisor(), b, new Reloj());
 
     [Fact]
     public async Task ContrasenaIncorrecta_RegistraFalloYDevuelveNull()
@@ -111,5 +122,35 @@ public sealed class ServicioLoginBloqueoTests
 
         Assert.Null(token);
         Assert.Equal(0, b.Fallos);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Reclutador_PasaSuEstadoDeAprobacionAlToken(bool aprobado)
+    {
+        var emisor = new Emisor();
+        var empresaId = Guid.NewGuid();
+        var u = Usuario(rol: "Reclutador", empresaId: empresaId, reclutadorAprobado: aprobado);
+
+        var token = await Crear(u, true, new Bloqueo(), emisor)
+            .LoginAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
+
+        Assert.Equal("token", token);
+        Assert.Equal(empresaId, emisor.Ultimo!.EmpresaId);
+        Assert.Equal(aprobado, emisor.Ultimo.ReclutadorAprobado);
+    }
+
+    [Fact]
+    public async Task Candidato_NoIncluyeClaimDeReclutadorAprobado()
+    {
+        var emisor = new Emisor();
+        var u = Usuario(rol: "Candidato", reclutadorAprobado: true);
+
+        await Crear(u, true, new Bloqueo(), emisor)
+            .LoginAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
+
+        Assert.Null(emisor.Ultimo!.EmpresaId);
+        Assert.Null(emisor.Ultimo.ReclutadorAprobado);
     }
 }

@@ -22,9 +22,15 @@ public sealed record UsuarioAutenticable(
     string Rol,
     Guid? EmpresaId,
     int IntentosFallidos = 0,
-    DateTime? BloqueadoHasta = null);
+    DateTime? BloqueadoHasta = null,
+    bool ReclutadorAprobado = false);
 
-public sealed record DatosToken(Guid UsuarioId, string Email, string Rol, Guid? EmpresaId);
+public sealed record DatosToken(
+    Guid UsuarioId,
+    string Email,
+    string Rol,
+    Guid? EmpresaId,
+    bool? ReclutadorAprobado = null);
 
 public interface IUsuariosAutenticacion
 {

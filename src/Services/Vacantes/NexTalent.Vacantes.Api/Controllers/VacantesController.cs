@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NexTalent.Contracts;
+using NexTalent.Vacantes.Domain;
 using NexTalent.Vacantes.Infrastructure.Persistence;
 using NexTalent.Vacantes.Infrastructure.Persistence.Entities;
 
@@ -94,10 +95,22 @@ public sealed class VacantesController(
             return Unauthorized();
         }
 
-        if (!string.Equals(User.FindFirstValue("role"), "Reclutador", StringComparison.OrdinalIgnoreCase)
-            || !Guid.TryParse(User.FindFirstValue("empresa_id"), out var empresaId) || empresaId == Guid.Empty)
+        var permiso = ReglasPublicacionVacante.ValidarClaims(
+            User.FindFirstValue("role"),
+            User.FindFirstValue("empresa_id"),
+            User.FindFirstValue("reclutador_aprobado"),
+            out var empresaId);
+
+        if (permiso == ResultadoPermisoPublicacion.SinPermisoRolOEmpresa)
         {
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        if (permiso == ResultadoPermisoPublicacion.ReclutadorNoAprobado)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Tu cuenta de reclutador aun no esta aprobada por tu empresa: no puedes publicar.");
         }
 
         var errores = Validar(s, out var modalidad, out var tipoSalario);

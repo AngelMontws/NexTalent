@@ -16,6 +16,7 @@ public sealed class UsuariosAutenticacionRepositorio(IdentidadDbContext db) : IU
                 u.Rol,
                 u.Reclutador != null ? u.Reclutador.EmpresaId : (Guid?)null,
                 u.IntentosFallidos,
-                u.BloqueadoHasta))
+                u.BloqueadoHasta,
+                u.Reclutador != null && u.Reclutador.AprobadoEmpresa))
             .FirstOrDefaultAsync(ct);
 }
