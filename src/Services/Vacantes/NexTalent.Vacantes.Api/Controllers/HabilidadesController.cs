@@ -15,13 +15,25 @@ public sealed record PropuestaHabilidadSolicitud(string? Nombre, string? Categor
 /// <summary>Estado: Pendiente, Aprobada o Rechazada.</summary>
 public sealed record PropuestaHabilidadDto(Guid Id, string Nombre, string Categoria, string Estado, Guid? PropuestaPor);
 
-/// <summary>El administrador puede corregir el nombre o la categoría al aprobar.</summary>
-public sealed record AprobarHabilidadSolicitud(string? Nombre, string? Categoria);
+/// <summary>El administrador puede corregir el nombre o la categoría al aprobar y opcionalmente indicar motivo.</summary>
+public sealed record AprobarHabilidadSolicitud(string? Nombre, string? Categoria, string? Motivo = null);
 
-/// <summary>Catálogo normalizado de habilidades (HU-02.01, HU-03.02). Por el gateway: /api/habilidades.</summary>
+/// <summary>HU-08.03 c2: motivo obligatorio al rechazar una habilidad.</summary>
+public sealed record RechazarHabilidadSolicitud(string? Motivo);
+
+public sealed record BitacoraModeracionDto(
+    Guid Id,
+    string EntidadTipo,
+    Guid EntidadId,
+    Guid AdministradorId,
+    string Accion,
+    string Motivo,
+    DateTime Fecha);
+
+/// <summary>Catálogo normalizado de habilidades (HU-02.01, HU-03.02, HU-08.03). Por el gateway: /api/habilidades.</summary>
 [ApiController]
 [Route("habilidades")]
-public sealed class HabilidadesController(IServiceProvider servicios) : ControllerBase
+public sealed class HabilidadesController(IServiceProvider servicios, TimeProvider reloj) : ControllerBase
 {
     private const int Maximo = 100;
     private const int LongitudMinimaTexto = 2;
@@ -94,7 +106,6 @@ public sealed class HabilidadesController(IServiceProvider servicios) : Controll
             return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["nombre"] = [error] }));
         }
 
-        // El catálogo es chico: se compara en memoria sin acentos ni mayúsculas.
         var clave = ReglasHabilidad.Clave(nombre);
         var existente = (await db.Habilidades.AsNoTracking().ToListAsync(ct))
             .FirstOrDefault(h => ReglasHabilidad.Clave(h.Nombre) == clave);
@@ -148,7 +159,15 @@ public sealed class HabilidadesController(IServiceProvider servicios) : Controll
     /// <summary>Solo administrador: propuestas en espera.</summary>
     [HttpGet("pendientes")]
     [Authorize]
-    public async Task<IActionResult> Pendientes(CancellationToken ct)
+    public Task<IActionResult> Pendientes(CancellationToken ct) =>
+        Moderacion(ReglasHabilidad.Pendiente, ct);
+
+    /// <summary>
+    /// HU-08.03 c1: solo administrador. Filtra habilidades por estado (Pendiente por defecto, Aprobada, Rechazada o vacío para todas).
+    /// </summary>
+    [HttpGet("moderacion")]
+    [Authorize]
+    public async Task<IActionResult> Moderacion([FromQuery] string? estado, CancellationToken ct)
     {
         if (!TieneRol("Administrador"))
         {
@@ -160,28 +179,76 @@ public sealed class HabilidadesController(IServiceProvider servicios) : Controll
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
         }
 
-        var lista = await db.Habilidades.AsNoTracking()
-            .Where(h => h.EstadoAprobacion == ReglasHabilidad.Pendiente)
-            .OrderBy(h => h.Nombre)
-            .ToListAsync(ct);
+        var filtro = ReglasModeracion.NormalizarEstadoHabilidad(estado, out var valido);
+        if (!valido)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest,
+                title: "Estado invalido. Usa Pendiente, Aprobada, Rechazada o vacio.");
+        }
+
+        var consulta = db.Habilidades.AsNoTracking();
+        if (filtro is not null)
+        {
+            consulta = consulta.Where(h => h.EstadoAprobacion == filtro);
+        }
+
+        var lista = await consulta.OrderBy(h => h.Nombre).ToListAsync(ct);
         return Ok(lista.Select(Dto));
     }
 
-    /// <summary>Solo administrador: la habilidad entra al catálogo (se puede corregir nombre y categoría).</summary>
+    /// <summary>HU-08.03 c4: consulta de bitácora inmutable para habilidades.</summary>
+    [HttpGet("bitacora")]
+    [Authorize]
+    public async Task<IActionResult> Bitacora([FromQuery] Guid? habilidadId, CancellationToken ct)
+    {
+        if (!TieneRol("Administrador"))
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Solo un administrador puede consultar la bitacora.");
+        }
+
+        if (servicios.GetService<VacantesDbContext>() is not { } db)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        var consulta = db.Bitacora.AsNoTracking()
+            .Where(b => b.EntidadTipo == ReglasModeracion.EntidadHabilidad);
+
+        if (habilidadId is { } id && id != Guid.Empty)
+        {
+            consulta = consulta.Where(b => b.EntidadId == id);
+        }
+
+        var registros = await consulta
+            .OrderByDescending(b => b.Fecha)
+            .Select(b => new BitacoraModeracionDto(
+                b.Id, b.EntidadTipo, b.EntidadId, b.AdministradorId, b.Accion, b.Motivo, b.Fecha))
+            .ToListAsync(ct);
+
+        return Ok(registros);
+    }
+
+    /// <summary>Solo administrador: la habilidad entra al catálogo (se puede corregir nombre, categoría y motivo).</summary>
     [HttpPost("{id:guid}/aprobar")]
     [Authorize]
     public Task<IActionResult> Aprobar(Guid id, AprobarHabilidadSolicitud? s, CancellationToken ct) =>
-        Decidir(id, ReglasHabilidad.Aprobada, s, ct);
+        Decidir(id, ReglasHabilidad.Aprobada, s, s?.Motivo, motivoObligatorio: false, ct);
 
-    /// <summary>Solo administrador: la propuesta no entra al catálogo.</summary>
+    /// <summary>HU-08.03 c2: solo administrador; exige motivo obligatorio y guarda en bitacora_moderacion.</summary>
     [HttpPost("{id:guid}/rechazar")]
     [Authorize]
-    public Task<IActionResult> Rechazar(Guid id, CancellationToken ct) =>
-        Decidir(id, ReglasHabilidad.Rechazada, null, ct);
+    public Task<IActionResult> Rechazar(Guid id, [FromBody] RechazarHabilidadSolicitud? s, CancellationToken ct) =>
+        Decidir(id, ReglasHabilidad.Rechazada, null, s?.Motivo, motivoObligatorio: true, ct);
 
-    private async Task<IActionResult> Decidir(Guid id, string estado, AprobarHabilidadSolicitud? s, CancellationToken ct)
+    private async Task<IActionResult> Decidir(
+        Guid id,
+        string estado,
+        AprobarHabilidadSolicitud? s,
+        string? motivo,
+        bool motivoObligatorio,
+        CancellationToken ct)
     {
-        if (!TieneRol("Administrador"))
+        if (!TieneRol("Administrador") || UsuarioId() is not { } adminId)
         {
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Solo un administrador puede revisar propuestas.");
         }
@@ -189,6 +256,24 @@ public sealed class HabilidadesController(IServiceProvider servicios) : Controll
         if (servicios.GetService<VacantesDbContext>() is not { } db)
         {
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        string motivoFinal;
+        if (motivoObligatorio || !string.IsNullOrWhiteSpace(motivo))
+        {
+            if (ReglasModeracion.ValidarMotivo(motivo) is { } errorMotivo)
+            {
+                return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+                {
+                    ["motivo"] = [errorMotivo]
+                }));
+            }
+
+            motivoFinal = motivo!.Trim();
+        }
+        else
+        {
+            motivoFinal = ReglasModeracion.MotivoAprobacionHabilidadPorDefecto;
         }
 
         var habilidad = await db.Habilidades.FirstOrDefaultAsync(h => h.Id == id, ct);
@@ -230,9 +315,25 @@ public sealed class HabilidadesController(IServiceProvider servicios) : Controll
         }
 
         habilidad.EstadoAprobacion = estado;
+        db.Bitacora.Add(new BitacoraModeracion
+        {
+            Id = Guid.CreateVersion7(),
+            EntidadTipo = ReglasModeracion.EntidadHabilidad,
+            EntidadId = habilidad.Id,
+            AdministradorId = adminId,
+            Accion = estado == ReglasHabilidad.Aprobada
+                ? ReglasModeracion.AccionAprobada
+                : ReglasModeracion.AccionRechazada,
+            Motivo = motivoFinal,
+            Fecha = reloj.GetUtcNow().UtcDateTime
+        });
+
         await db.SaveChangesAsync(ct);
         return Ok(Dto(habilidad));
     }
+
+    private Guid? UsuarioId() =>
+        Guid.TryParse(User.FindFirstValue("sub"), out var id) && id != Guid.Empty ? id : null;
 
     private bool TieneRol(string rol) =>
         string.Equals(User.FindFirstValue("role"), rol, StringComparison.OrdinalIgnoreCase);
