@@ -18,7 +18,9 @@ public sealed record AvisoWeb(
     string? TituloVacante,
     string? NombreEmpresa,
     DateTimeOffset CreadaEn,
-    DateTimeOffset? LeidaEn);
+    DateTimeOffset? LeidaEn,
+    /// <summary>Solo en «VacantePorVencer» (HU-03.03): cuándo caduca la vacante.</summary>
+    DateTimeOffset? VenceEn = null);
 
 /// <summary>
 /// NT-041: bandeja web de la persona que inició sesión. Por el gateway: /api/notificaciones/**.
@@ -46,7 +48,8 @@ public sealed class NotificacionesController(IServiceProvider servicios) : Contr
                 x.Id,
                 x.Plantilla == PostulacionCreadaConsumidor.PlantillaWeb ? "NuevaPostulacion" : x.Plantilla,
                 x.PostulacionId, x.VacanteId, x.ReferenciaFolio, x.TituloVacante, x.NombreEmpresa,
-                x.CreadaEn, x.LeidaEn))
+                x.CreadaEn, x.LeidaEn,
+                x.Plantilla == VacantePorVencerConsumidor.Plantilla ? x.CambiadoEn : null))
             .ToListAsync(ct);
         return Ok(avisos);
     }

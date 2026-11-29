@@ -211,6 +211,29 @@ public sealed class PersistenciaNotificacionesTests : IAsyncLifetime
         Assert.True(await lectura.Seguimientos.AnyAsync(s => s.PostulacionId == evento.PostulacionId, Ct));
     }
 
+    [Fact]
+    public async Task VacantePorVencer_AvisaEnWebYPorCorreoSinDuplicarAlReentregar()
+    {
+        var evento = new VacantePorVencer(
+            Guid.NewGuid(), _relojYCanales.Ahora, Guid.NewGuid(), NotificacionesDbInitializer.Empresa1,
+            NotificacionesDbInitializer.Reclutador1, "Desarrollador Backend .NET Jr.", _relojYCanales.Ahora.AddDays(3));
+
+        for (var vez = 0; vez < 2; vez++)
+        {
+            await using var db = Nuevo();
+            await new VacantePorVencerConsumidor(db, _relojYCanales, _relojYCanales).ProcesarAsync(evento, Ct);
+        }
+
+        await using var lectura = Nuevo();
+        var filas = await lectura.Notificaciones.Where(x => x.EventoId == evento.EventoId).ToListAsync(Ct);
+        Assert.Equal(2, filas.Count);
+        var web = Assert.Single(filas, x => x.Canal == Canal.Web);
+        Assert.Equal(VacantePorVencerConsumidor.Plantilla, web.Plantilla);
+        Assert.Equal(evento.ExpiraEn, web.CambiadoEn);
+        Assert.Single(filas, x => x.Canal == Canal.Email && x.EstadoEnvio == EstadoEnvio.Enviada);
+        Assert.Single(_relojYCanales.Correos, c => c.Destino == "reclutador1@empresa1.mx");
+    }
+
     private NotificacionesDbContext Nuevo()
     {
         Assert.SkipWhen(Servidor is null, "Define NEXTALENT_PRUEBAS_SQL para correr las pruebas con SQL Server.");

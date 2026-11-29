@@ -64,7 +64,9 @@ if (!string.IsNullOrWhiteSpace(conexion))
         .UseRecommendedSerializerSettings()
         .UseSqlServerStorage(conexion, new SqlServerStorageOptions
         {
-            SchemaName = "HangFire",
+            // Esquema propio: si comparte [HangFire] con Notificaciones, cada servidor intenta programar
+            // las tareas del otro, no puede cargar su clase y las deshabilita (JobLoadException).
+            SchemaName = "HangFireVacantes",
             PrepareSchemaIfNecessary = true
         }));
     builder.Services.AddHangfireServer(o =>

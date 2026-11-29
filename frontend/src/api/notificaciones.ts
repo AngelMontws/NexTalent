@@ -9,9 +9,17 @@ import type { NotificacionReclutador } from '../tipos';
 interface AvisoWeb {
   id: string; tipo: string; postulacionId: string | null; vacanteId: string | null; folio: string | null;
   tituloVacante: string | null; nombreEmpresa: string | null; creadaEn: string; leidaEn: string | null;
+  venceEn?: string | null;
 }
 
-const aPantalla = (a: AvisoWeb): NotificacionReclutador => ({
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', timeZone: 'America/Mexico_City' });
+
+const aPantalla = (a: AvisoWeb): NotificacionReclutador => a.tipo === 'VacantePorVencer' ? ({
+  // HU-03.03: Vacantes avisa 3 días antes de que caduque para que el reclutador la renueve.
+  identificador: a.id, candidato: 'Tu vacante está por vencer', tituloVacante: a.tituloVacante ?? 'Vacante',
+  empresa: a.nombreEmpresa ?? '', folio: a.venceEn ? `Vence ${fecha(a.venceEn)}` : 'Por vencer',
+  fechaCreacion: a.creadaEn, leida: a.leidaEn !== null, venceEn: a.venceEn ?? undefined
+}) : ({
   identificador: a.id, idPostulacion: a.postulacionId ?? undefined,
   // El Manual de Identidad pide no mostrar datos personales en el aviso: "Una persona se postuló".
   candidato: 'Nueva postulación', tituloVacante: a.tituloVacante ?? 'Vacante', empresa: a.nombreEmpresa ?? '',
