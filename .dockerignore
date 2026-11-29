@@ -8,3 +8,5 @@
 docs/
 tools/
 tests/
+**/node_modules/
+frontend/dist/

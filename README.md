@@ -7,95 +7,135 @@ Proyecto escolar del equipo **Gustambitos** · UPIICSA – IPN. El documento del
 ## Requisitos
 
 - Git
-- .NET SDK 10 (versión 10.0.100 o superior de la rama 10.0). El archivo `global.json` fija esta versión: si solo tienes el SDK 11, instala también el 10.
+- .NET SDK 10 (10.0.100 o superior de la rama 10.0). `global.json` fija esta versión: si solo tienes el SDK 11, instala también el 10.
 - Docker Desktop (debe estar abierto antes de usar `docker`)
-- VS Code o Visual Studio
-- Opcional: SSMS para consultar SQL Server
+- Opcional: Node.js 20 o superior (solo para `npm run dev`), SSMS para consultar SQL Server
 
 ## Cómo empezar
 
 ```powershell
 git clone https://github.com/AngelMontws/NexTalent.git
 cd NexTalent
-Copy-Item .env.example .env      # luego edita .env con tus propias contraseñas
+Copy-Item .env.example .env      # luego edita .env con tus propias contraseñas y claves
 docker compose up -d --build     # la primera vez tarda varios minutos
 docker compose ps -a
 ```
 
-Nunca subas el archivo `.env` a Git: contiene contraseñas y está ignorado. El `.env.example` explica qué debe tener cada valor (la contraseña de SQL Server necesita al menos 8 caracteres con mayúsculas, minúsculas, números y símbolos, sin `$ " ' \` ni espacios).
+Nunca subas el archivo `.env` a Git: contiene contraseñas y está ignorado. El `.env.example` explica cada valor. La contraseña de SQL Server necesita al menos 8 caracteres con mayúsculas, minúsculas, números y símbolos, sin `$ " ' \ ;` ni espacios. `JWT_KEY` e `INTERNO_API_KEY` necesitan al menos 32 caracteres.
 
-En `docker compose ps -a` debes ver `rabbitmq` y `sqlserver` en `healthy`, `sqlserver-init` en `Exited (0)` (es un contenedor de un solo uso) y `identidad`, `vacantes`, `postulaciones`, `notificaciones` y `gateway` en `Up`.
+En `docker compose ps -a` debes ver:
 
-Comprobación rápida (en PowerShell usa `curl.exe`, porque `curl` a secas es otro comando):
+- `rabbitmq` y `sqlserver` en `healthy`;
+- `sqlserver-init` en `Exited (0)` (es de un solo uso);
+- `identidad`, `vacantes`, `postulaciones`, `notificaciones`, `gateway` y `frontend` en `Up`.
+
+**Un paso manual después de crear la base:** la búsqueda de vacantes usa el procedimiento `vacantes.sp_BuscarVacantes` y otras vistas y disparadores de `Database/Scripts/02_Objetos_Extra.sql`, que el compose no aplica. Córrelo una vez, y otra vez después de cada `docker compose down -v`. El `-I` es obligatorio:
+
+```powershell
+docker cp Database/Scripts/02_Objetos_Extra.sql nextalent-sqlserver:/tmp/02_Objetos_Extra.sql
+docker exec nextalent-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -I -b -d NexTalentDb -i /tmp/02_Objetos_Extra.sql
+```
+
+Se puede repetir sin error.
+
+Abre **`http://localhost:5173`**. Comprobación rápida del backend (en PowerShell usa `curl.exe`):
 
 ```powershell
 curl.exe -i http://localhost:5000/health
-curl.exe -i http://localhost:5000/health/identidad
+curl.exe -i "http://localhost:5000/api/vacantes?tamanoPagina=1"
 ```
-
-Ambos deben responder `200 OK` con `Healthy`.
 
 `docker compose down` detiene todo y conserva los datos; `docker compose down -v` los borra.
 
+### Cuentas de prueba
+
+Las siembra cada servicio al arrancar en `Development`. Contraseña de todas: `NexTalent2026!` (se cambia con `SEED_DEFAULT_PASSWORD`).
+
+| Correo | Rol | Notas |
+|---|---|---|
+| `admin@nextalent.mx` | Administrador | Verifica empresas y modera habilidades propuestas |
+| `reclutador1@empresa1.mx` | Reclutador | Laura Mendoza · Empresa de prueba 1 (verificada) |
+| `reclutador2@empresa2.mx` | Reclutador | Carlos Ramírez · Empresa de prueba 2 (verificada) |
+| `candidato1@nextalent.mx` | Candidato | Ana Sofía López · WhatsApp vinculado |
+| `candidato2@nextalent.mx` | Candidato | Diego Martínez · WhatsApp vinculado |
+| `candidato3@nextalent.mx` | Candidato | Valeria Sánchez |
+| `candidato4@nextalent.mx` | Candidato | Luis Gómez · perfil incompleto, sin WhatsApp |
+
+Desde la pantalla de inicio también se puede registrar un candidato nuevo («Busco empleo») o una empresa con su RFC («Soy empresa»). La empresa queda en revisión hasta que el administrador la aprueba.
+
+### WhatsApp en local
+
+Sin cuenta de WhatsApp Cloud API los mensajes no salen a ningún teléfono. Con `ASPNETCORE_ENVIRONMENT=Development` (el valor del compose), Notificaciones guarda cada mensaje en un **simulador**. En «Mi cuenta» del candidato se ve el código de verificación, se pueden pedir alertas de vacantes y se puede tocar el botón «Postularme» como si fuera el chat. El simulador no existe fuera de `Development`.
+
+## Arquitectura
+
+Cuatro microservicios .NET 10 con Clean Architecture (`Api`, `Application`, `Domain`, `Infrastructure`) detrás de un API Gateway YARP. Se comunican por eventos en RabbitMQ con MassTransit 8 y Transactional Outbox. Usan una sola base SQL Server con un esquema por servicio.
+
+| Servicio | Responsable | Qué hace |
+|---|---|---|
+| Identidad | Backend 1 | Registro y login con JWT, bloqueo tras 5 intentos, perfil del candidato con CURP y domicilio, CV en PDF, registro y verificación de empresas |
+| Vacantes y Búsqueda | Backend 1 | Publicar con salario obligatorio, búsqueda de texto completo, catálogo y propuestas de habilidades, caducidad a 30 días con aviso el día 27, renovar y cerrar |
+| Postulaciones | Backend 2 | Postular con folio, máquina de estados, tablero del reclutador, historial, índice de respuesta de la empresa y estatus en tiempo real (SignalR) |
+| Notificaciones | Backend 2 | Bandeja web, WhatsApp (vinculación, avisos de estatus, alertas con botón «Postularme»), correo de respaldo, recordatorio a 10 días hábiles y reintentos |
+| Frontend | Frontend | React 18 + Vite + TypeScript + Tailwind, servido por nginx en Docker |
+
+Tareas programadas con Hangfire, cada servicio en su propio esquema: `[HangFire]` para Notificaciones y `[HangFireVacantes]` para Vacantes. Si dos servicios comparten esquema, cada uno deshabilita las tareas del otro.
+
+La prueba de caída de RNF-09 (ningún evento se pierde si Notificaciones o RabbitMQ se caen) está en [`docs/pruebas/rnf09-prueba-caida.md`](docs/pruebas/rnf09-prueba-caida.md).
+
 ## Gateway y rutas
 
-Todo el tráfico externo entra por el API Gateway en `http://localhost:5000`. Los servicios no se publican al host.
+Todo el tráfico externo entra por el gateway en `http://localhost:5000`. El contenedor `frontend` (nginx) reenvía `/api`, `/hubs` y `/whatsapp` al gateway, así que el navegador ve un solo origen.
 
-| Ruta pública | Destino | Qué ve el servicio |
-|---|---|---|
-| `/health` | El propio Gateway | — |
-| `/health/identidad`, `/health/vacantes`, `/health/postulaciones`, `/health/notificaciones` | El servicio correspondiente | `/health` |
-| `/api/auth/**` | Identidad | `/auth/**` |
-| `/api/vacantes/**` y `/api/habilidades/**` | Vacantes y Búsqueda | `/vacantes/**` y `/habilidades/**` |
-| `/api/postulaciones/**` | Postulaciones | `/postulaciones/**` |
-| `/hubs/estatus/**` | Postulaciones (SignalR) | Igual |
-| `/whatsapp/**` | Notificaciones (webhook) | Igual |
+| Ruta pública | Servicio |
+|---|---|
+| `/health`, `/health/<servicio>` | Gateway y cada servicio |
+| `/api/auth/**`, `/api/perfil/**`, `/api/empresas/**` | Identidad |
+| `/api/vacantes/**`, `/api/habilidades/**` | Vacantes y Búsqueda |
+| `/api/postulaciones/**`, `/hubs/estatus/**` (SignalR) | Postulaciones |
+| `/api/notificaciones/**`, `/whatsapp/**` (webhook, vinculación y simulador) | Notificaciones |
 
-La validación de JWT y el límite de peticiones por usuario se agregan en la Fase 2.
+Cada servicio valida el JWT por su cuenta; el gateway solo enruta.
 
 ## Puertos
 
 | Componente | Puerto | ¿Desde tu máquina? |
 |---|---|---|
+| Frontend (nginx en Docker o `npm run dev`) | 5173 | Sí: `http://localhost:5173` |
 | API Gateway | 5000 | Sí: `http://localhost:5000` |
-| Identidad | 5001 | No (solo red interna de Docker; con `dotnet run` sí) |
-| Vacantes y Búsqueda | 5002 | No (ídem) |
-| Postulaciones | 5003 | No (ídem) |
-| Notificaciones | 5004 | No (ídem) |
+| Identidad, Vacantes, Postulaciones, Notificaciones | 5001 a 5004 | No (solo red interna de Docker; con `dotnet run` sí) |
 | RabbitMQ (AMQP / panel web) | 5672 / 15672 | Sí |
 | SQL Server | 1433 | Sí |
-| Frontend (Vite, `npm run dev`) | 5173 | Sí: `http://localhost:5173` |
 
 ## Frontend
 
-Necesita Node.js 20 o superior y el backend corriendo con `docker compose up -d`.
+El compose ya lo levanta en `http://localhost:5173`: Vite compila la aplicación y nginx la sirve (`docker/frontend/`). Para desarrollar con recarga en caliente, apaga el contenedor y usa Vite. Ocupan el mismo puerto para que los enlaces de los avisos (`FRONTEND_URL`) sirvan igual:
 
 ```powershell
+docker compose stop frontend
 cd frontend
 npm ci
 npm run dev
 ```
 
-Abre `http://localhost:5173`. En desarrollo, Vite reenvía `/api` y `/hubs` al gateway (`localhost:5000`), así que no hace falta CORS. Por ahora las pantallas usan los datos de prueba de `src/datos.ts`. Más detalle en [`frontend/README.md`](frontend/README.md).
+Más detalle en [`frontend/README.md`](frontend/README.md).
 
 ## Base de datos (SQL Server)
 
-SQL Server 2025 Developer en un contenedor (imagen propia con Full-Text Search: `docker/sqlserver/Dockerfile`). Es una sola instancia con la base `NexTalent` y **un esquema por servicio**: `identidad`, `vacantes`, `postulaciones` y `notificaciones`. Los crea el contenedor `sqlserver-init` con `docker/sqlserver/init/crear-esquemas.sql`, que se puede repetir sin error. Por ahora están vacíos: las tablas llegan con las migraciones de EF Core en la Fase 2.
+SQL Server 2025 Developer en un contenedor con Full-Text Search (`docker/sqlserver/Dockerfile`). Usa una sola base, `NexTalentDb`, con **un esquema por servicio**: `identidad`, `vacantes`, `postulaciones` y `notificaciones`. Cada servicio aplica sus migraciones de EF Core al arrancar y solo lee y escribe su propio esquema. Entre esquemas se guardan ids sin llave foránea, y los datos que un servicio necesita de otro llegan por eventos a tablas `*_replica`.
 
-Cada servicio solo lee y escribe su propio esquema. Las referencias entre esquemas se guardan como id, sin llave foránea.
+El paquete documental de BD está en `Database/Docs/`: diagrama ER, diccionario de datos, matriz CRUD y manual de despliegue. Los scripts idempotentes de producción están en `Database/Scripts/`.
 
 | Desde | Servidor | Cadena de conexión |
 |---|---|---|
-| Tu máquina (SSMS, `dotnet run`) | `127.0.0.1,1433` | `Server=127.0.0.1,1433;Database=NexTalent;User Id=sa;Password=<MSSQL_SA_PASSWORD de tu .env>;TrustServerCertificate=True` |
-| Otro contenedor | `sqlserver,1433` | `Server=sqlserver,1433;Database=NexTalent;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True` |
+| Tu máquina (SSMS, `dotnet run`) | `127.0.0.1,1433` | `Server=127.0.0.1,1433;Database=NexTalentDb;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True` |
+| Otro contenedor | `sqlserver,1433` | `Server=sqlserver,1433;Database=NexTalentDb;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True` |
 
-En SSMS usa autenticación SQL Server y marca "Trust server certificate". **No uses `localhost` ni `(local)`**: si tienes SQL Server instalado en Windows, SSMS puede entrar a esa instancia en lugar de al contenedor. Para confirmar dónde estás, `SELECT @@VERSION` debe decir `on Linux`.
-
-Provisional: por ahora se usa `sa` solo para desarrollo local. Está por decidir si cada servicio tendrá su propio usuario con permisos únicamente sobre su esquema. La contraseña nunca va en el repositorio: cuando los servicios la usen, se pasará por variables de entorno desde el compose.
+En SSMS usa autenticación SQL Server y marca "Trust server certificate". **No uses `localhost` ni `(local)`**: si tienes SQL Server instalado en Windows, SSMS puede entrar a esa instancia en lugar de al contenedor. `SELECT @@VERSION` debe decir `on Linux`. Con `sqlcmd` usa siempre `-I`, porque los índices filtrados lo necesitan.
 
 ## RabbitMQ
 
-Panel web: `http://localhost:15672`, con el usuario y la contraseña de tu `.env`. Conexión AMQP: `localhost:5672` desde tu máquina y `rabbitmq:5672` desde otro contenedor. Todavía no hay ninguna biblioteca de mensajería instalada. Está decidido usar MassTransit 8.x (código abierto), que se fija en `Directory.Packages.props` antes de la semana 6: no la instales por tu cuenta.
+Panel web: `http://localhost:15672`, con el usuario y la contraseña de tu `.env`. Cada consumidor tiene su cola durable; un mensaje que falla después de los reintentos termina en `<cola>_error`. MassTransit está fijo en la versión 8.x en `Directory.Packages.props`. La 9 es comercial: no la actualices.
 
 ## Correr un servicio sin su contenedor
 
@@ -104,51 +144,65 @@ docker compose up -d rabbitmq sqlserver sqlserver-init
 dotnet run --project src/Services/Vacantes/NexTalent.Vacantes.Api
 ```
 
-El servicio usa el puerto de su `launchSettings.json` (5001 a 5004) y el entorno `Development`; Swagger queda en `/swagger` (por ejemplo, `http://localhost:5002/swagger`). Para pasar por un Gateway local: `docker compose stop gateway` y luego `dotnet run --project src/Gateway/NexTalent.Gateway`. Su `appsettings.json` apunta a `localhost:5001` a `5004`, así que en ese caso los 4 servicios deben correr en tu máquina.
+El servicio usa el puerto de su `launchSettings.json` (5001 a 5004) y el entorno `Development`; Swagger queda en `/swagger` (por ejemplo, `http://localhost:5002/swagger`).
 
 ## Pruebas
 
 ```powershell
+dotnet build NexTalent.sln
 dotnet test --solution NexTalent.sln
 ```
 
-`global.json` activa Microsoft.Testing.Platform y los proyectos de prueba usan xunit.v3. Para crear uno nuevo, copia la plantilla de `tests/Services/Identidad/NexTalent.Identidad.Domain.Tests`.
+Proyectos de prueba (xunit.v3 sobre Microsoft.Testing.Platform):
+
+| Proyecto | Qué cubre |
+|---|---|
+| `tests/NexTalent.Contracts.Tests` | Forma de los eventos compartidos |
+| `tests/Services/Identidad/NexTalent.Identidad.Domain.Tests` | Roles, bloqueo de login, perfil, RFC, CV y consentimiento de WhatsApp |
+| `tests/Services/Vacantes/NexTalent.Vacantes.Domain.Tests` | Habilidades, permisos de publicación y vigencia de vacantes |
+| `tests/Services/Postulaciones/*` | Máquina de estados, coincidencia, índice de respuesta, alertas y persistencia |
+| `tests/Services/Notificaciones/NexTalent.Notificaciones.Application.Tests` | Vinculación, avisos y reintentos, webhook, alertas y persistencia |
+
+Las pruebas de persistencia se omiten si no defines `NEXTALENT_PRUEBAS_SQL`. Para correrlas contra el SQL Server del compose (crean y borran su propia base temporal):
+
+```powershell
+$env:NEXTALENT_PRUEBAS_SQL = "Server=127.0.0.1,1433;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=True"
+dotnet test --solution NexTalent.sln
+```
 
 ## Estructura del repositorio
 
 | Ruta | Qué contiene | Responsable | Estado |
 |---|---|---|---|
-| `NexTalent.sln` | Solución única | Todos | Listo |
-| `global.json`, `Directory.Build.props`, `Directory.Packages.props` | SDK, propiedades comunes y versiones centrales de paquetes | Backend 1 | Listo |
-| `src/NexTalent.Contracts/` | Eventos compartidos entre servicios | Backend 1 y 2 | Listo (vacío) |
-| `src/Gateway/NexTalent.Gateway/` | API Gateway con YARP | Backend 1 | Rutas listas |
-| `src/Services/Identidad/` | Registro, login y JWT | Backend 1 | Plantilla (sin lógica) |
-| `src/Services/Vacantes/` | Vacantes, habilidades y búsqueda | Backend 1 | Plantilla (sin lógica) |
-| `src/Services/Postulaciones/` | Postulaciones, estados y SignalR | Backend 2 | En curso |
-| `src/Services/Notificaciones/` | WhatsApp, correo y recordatorios | Backend 2 | En curso |
-| `frontend/` | React 18 + Vite + Tailwind | Frontend | Pantallas listas, con datos de prueba |
-| `tests/` | Pruebas xUnit | Todos | 1 proyecto (Identidad.Domain) |
-| `docker/` | Dockerfile único de .NET, imagen y script de SQL Server | Backend 1 | Listo |
-| `docker-compose.yml` | Todo el entorno local | Backend 1 | Listo |
-| `docs/semanas/` | Documento de cierre de cada semana (Backend 1) | Backend 1 | Al día |
-| `docs/backend2/` | Notas de Backend 2 | Backend 2 | En curso |
+| `src/NexTalent.Contracts/` | Eventos compartidos entre servicios | Backend 1 y 2 | Listo |
+| `src/Gateway/NexTalent.Gateway/` | API Gateway con YARP | Backend 1 | Listo |
+| `src/Services/Identidad/` | Registro, login, perfil, CV y empresas | Backend 1 | Listo |
+| `src/Services/Vacantes/` | Vacantes, habilidades, búsqueda y caducidad | Backend 1 | Listo |
+| `src/Services/Postulaciones/` | Postulaciones, estados, tablero, índice y SignalR | Backend 2 | Listo |
+| `src/Services/Notificaciones/` | Bandeja, WhatsApp, correo, alertas y recordatorios | Backend 2 | Listo |
+| `frontend/` | React 18 + Vite + Tailwind | Frontend | Listo, conectado a todos los servicios |
+| `tests/` | Pruebas xUnit | Todos | 7 proyectos |
+| `Database/` | Paquete documental y scripts de BD | BD | Listo |
+| `docker/` | Dockerfiles de .NET, frontend (nginx) y SQL Server | Backend 1 y 2 | Listo |
+| `docker-compose.yml` | Todo el entorno local | Todos | Listo |
+| `docs/backend2/`, `docs/pruebas/` | Contratos de eventos, máquina de estados y evidencias de pruebas | Backend 2 | Listo |
+| `docs/semanas/` | Cierre de cada semana | Backend 1 | — |
 | `tools/backlog/` | Importación del backlog a GitHub Projects | Backend 1 | Listo |
-
-Cada servicio tiene 4 proyectos (`NexTalent.<Servicio>.Api`, `.Application`, `.Domain` e `.Infrastructure`), un endpoint `/health`, Swagger solo en `Development` y un middleware de id de correlación.
 
 ## Convenciones técnicas
 
-- Las versiones de paquetes viven solo en `Directory.Packages.props`; los `.csproj` ponen el nombre sin versión. Después de un `dotnet add package`, revisa con `git diff Directory.Packages.props` que la versión sea la esperada.
-- Clean Architecture por servicio: las reglas de negocio viven en `Domain` y se prueban sin base de datos.
+- Las versiones de paquetes viven solo en `Directory.Packages.props`; los `.csproj` ponen el nombre sin versión.
+- Clean Architecture por servicio: las reglas de negocio viven en `Domain` o `Application` y se prueban sin base de datos.
 - Cada petición lleva un id de correlación (`X-Correlation-ID`) que aparece en los logs. Nunca registres contraseñas ni datos sensibles.
-- Swagger solo se activa en `Development` (el compose lo fija así para el entorno local).
+- Swagger y el simulador de WhatsApp solo se activan en `Development`.
+- Los cambios de esquema de BD los revisa el encargado de BD antes de unirse.
 
-## Decisiones abiertas
+## Limitaciones conocidas
 
-- Instalar MassTransit 8.x (ya decidido; Wolverine como plan B) y fijarlo en `Directory.Packages.props` antes de la semana 6.
-- Usuario de SQL por servicio en lugar de `sa`, nombre y collation de la base.
-- Quién construye el perfil del candidato.
+- Cualquier reclutador autenticado puede ver el perfil y el CV de un candidato si conoce su id (el tablero solo muestra los de sus vacantes).
+- `completitud_pct` del perfil no se recalcula al editarlo.
+- WhatsApp usa el simulador en local; para enviar de verdad hacen falta las credenciales de WhatsApp Cloud API. El correo solo se registra en el log y en `notificacion` (`SimuladorCorreo`): todavía no hay proveedor SMTP.
 
 ## Cómo trabajamos
 
-Ramas, commits y revisión de código están en [CONTRIBUTING.md](CONTRIBUTING.md). La documentación de cada semana está en `docs/semanas/`.
+Ramas, commits y revisión de código están en [CONTRIBUTING.md](CONTRIBUTING.md).
