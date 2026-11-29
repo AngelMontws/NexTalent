@@ -48,6 +48,9 @@ public static class DependencyInjection
             }
         });
         servicios.AddScoped<IPostulaciones>(sp => sp.GetRequiredService<ClientePostulacionesInterno>());
+        servicios.AddScoped<ISugerenciasVacantes>(sp => sp.GetRequiredService<ClientePostulacionesInterno>());
+        servicios.AddScoped<IRegistroAlertas, RegistroAlertas>();
+        servicios.AddScoped<ServicioAlertasVacantes>();
 
         var semillaClave = configuracion["Whatsapp:OtpKey"]
             ?? configuracion["Interno:ApiKey"]
@@ -115,6 +118,13 @@ public static class DependencyInjection
             "recordatorio-10-dias-habiles",
             s => s.EjecutarAsync(CancellationToken.None),
             Cron.Daily(14, 0));
+
+        // HU-07.02 (P-01): todos los días a las 9:00 hora del centro de México (15:00 UTC, sin horario de verano).
+        // La frecuencia de cada persona (diaria o semanal) la decide ServicioAlertasVacantes.TocaEnviar.
+        gestor.AddOrUpdate<ServicioAlertasVacantes>(
+            "alertas-vacantes-whatsapp",
+            s => s.EnviarAsync(null, false, CancellationToken.None),
+            Cron.Daily(15, 0));
     }
 
     /// <summary>RabbitMQ con MassTransit 8 y Transactional Outbox sobre SQL Server (RNF-09).</summary>

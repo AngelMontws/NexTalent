@@ -4,8 +4,13 @@ using NexTalent.Postulaciones.Domain;
 namespace NexTalent.Postulaciones.Application.Tests;
 
 /// <summary>Sustituye base de datos, replicas, Outbox y reloj en las pruebas.</summary>
-internal sealed class Memoria : TimeProvider, IPostulacionRepositorio, IReplicas, IGeneradorFolio, IUnidadDeTrabajo
+internal sealed class Memoria : TimeProvider, IPostulacionRepositorio, IReplicas, IGeneradorFolio, IUnidadDeTrabajo, IVacantesAbiertas
 {
+    public List<VacanteParaAlerta> Abiertas { get; } = [];
+
+    public Task<IReadOnlyList<VacanteParaAlerta>> ListarAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<VacanteParaAlerta>>(Abiertas);
+
     private int _folio;
 
     public List<Postulacion> Postulaciones { get; } = [];

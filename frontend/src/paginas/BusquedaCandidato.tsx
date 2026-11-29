@@ -1,6 +1,6 @@
 /**
  * NexTalent — BusquedaCandidato
- * Muestra vacantes y filtros, y confirma una postulación con documentos.
+ * Muestra vacantes y filtros, y confirma una postulación (con el CV del perfil).
  * Los nombres propios están en español; React, HTML y Tailwind mantienen su sintaxis oficial.
  */
 import { useMemo, useState } from 'react';
@@ -12,8 +12,7 @@ import { usarAplicacion } from '../contexto/ContextoAplicacion';
 import type { Vacante, ModalidadVacante, JornadaVacante } from '../tipos';
 import { AvatarIniciales, TarjetaVacante, TituloPantalla, EmpresaVerificada } from '../componentes/ComponentesUI';
 import VentanaModal from '../componentes/VentanaModal';
-import CargaDocumentos from '../componentes/CargaDocumentos';
-import type { InformacionDocumento } from '../tipos';
+import SeccionCv from '../componentes/SeccionCv';
 
 /** Establece la estructura de datos de FiltrosBusqueda. */
 interface FiltrosBusqueda { modalidad: ModalidadVacante | ''; ubicacion: string; salarioMinimo: number; jornada: JornadaVacante | ''; habilidades: string[]; }
@@ -66,7 +65,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">MXN mensuales · {vacante.tipoSalario.toLowerCase()}</p>
       <div className="mt-4 flex flex-wrap gap-2"><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><MapPin size={13} />{vacante.ubicacion}</span><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{vacante.modalidad}</span><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{vacante.jornada}</span></div>
       <button type="button" disabled={postulacionExistente} className="boton-principal mt-5 w-full" onClick={alPostular}>{postulacionExistente ? <><CheckCircle2 size={17} /> Ya te postulaste</> : <><BriefcaseBusiness size={17} /> Postularme ahora <ArrowRight size={16} /></>}</button>
-      <p className="mt-2 text-center text-xs text-slate-400">Adjunta tu CV y documentos profesionales cuando correspondan</p>
+      <p className="mt-2 text-center text-xs text-slate-400">Puedes subir tu CV en PDF al confirmar o desde «Mi cuenta»</p>
     </div>
     <div className="max-h-none space-y-6 p-5 dark:text-slate-200 sm:p-6 2xl:max-h-[calc(100vh-520px)] 2xl:min-h-[280px] 2xl:overflow-auto">
       <section><h3 className="text-sm font-bold">Sobre esta oportunidad</h3><p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{vacante.descripcion}</p></section>
@@ -80,7 +79,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
 
 /** Construye el buscador y abre el formulario de postulación. */
 export default function BusquedaCandidato({ alVerPostulaciones: alVerPostulaciones }: { alVerPostulaciones: () => void; }) {
-  const { vacantes: vacantes, perfil: perfil, postulaciones: postulaciones, postular: postular, actualizarPerfil: actualizarPerfil, idCandidatoActual: idCandidatoActual } = usarAplicacion();
+  const { vacantes: vacantes, perfil: perfil, postulaciones: postulaciones, postular: postular, recargarPerfil: recargarPerfil, idCandidatoActual: idCandidatoActual } = usarAplicacion();
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [termino, establecerTermino] = useState('');
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
@@ -96,15 +95,13 @@ export default function BusquedaCandidato({ alVerPostulaciones: alVerPostulacion
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [folio, establecerFolio] = useState<string | null>(null);
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
-  const [documentos, establecerDocumentos] = useState<InformacionDocumento[]>([]);
-  // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
-  const [errorDocumentos, establecerErrorDocumentos] = useState('');
   const activas = useMemo(() => vacantes.filter(estaDisponible), [vacantes]);
   const filtradas = useMemo(() => activas.filter(elemento => cumpleFiltros(elemento, filtros, termino)), [activas, termino, filtros]);
   const elegida = filtradas.find(elemento => elemento.identificador === idSeleccionado) || filtradas[0];
   const totalPostuladas = postulaciones.filter(elemento => elemento.idCandidato === idCandidatoActual).length;
   /** Comprueba el CV obligatorio antes de registrar la solicitud. */
-  const realizarPostulacion = async () => { if (!elegida) return; if (!documentos.some(elemento => elemento.tipo === 'cv')) { establecerErrorDocumentos('Selecciona tu currículum vitae antes de postularte.'); return; } const resultado = await postular(elegida.identificador, documentos); if (resultado) { establecerFolio(resultado); establecerPostulando(false); establecerDocumentos([]); establecerErrorDocumentos(''); } };
+  // El CV no viaja con la postulación: el reclutador abre el que el candidato tenga en su perfil (HU-02.02).
+  const realizarPostulacion = async () => { if (!elegida) return; const resultado = await postular(elegida.identificador); if (resultado) { establecerFolio(resultado); establecerPostulando(false); } };
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-4"><TituloPantalla sobretitulo="Explora oportunidades" titulo={`Hola, ${perfil.nombre.split(' ')[0]} 👋`} subtitulo="Encuentra empleos con salario visible, empresas verificadas y seguimiento real de tu postulación." /><div className="hidden items-center gap-2 rounded-xl bg-[#FEF9DF] px-4 py-3 text-sm text-[#745500] dark:bg-[#514324]/40 dark:text-[#F6F0B3] sm:flex"><Sparkles size={17} /><span><strong>{totalPostuladas}</strong> postulaciones en tu perfil</span></div></div>
@@ -118,7 +115,7 @@ export default function BusquedaCandidato({ alVerPostulaciones: alVerPostulacion
       <div className={`${detalleMovil ? 'block' : 'hidden'} md:block md:mt-0 min-w-0`}>{elegida ? <DetalleVacante vacante={elegida} alRegresar={() => establecerDetalleMovil(false)} alPostular={() => establecerPostulando(true)} /> : <div className="panel flex min-h-[300px] items-center justify-center p-6 text-sm text-slate-400">Selecciona una vacante para ver sus detalles.</div>}</div>
     </div>
     {filtrosAbiertos && <VentanaModal titulo="Filtros de búsqueda" narrow onClose={() => establecerFiltrosAbiertos(false)}><ControlesFiltros valor={filtros} establecerValor={establecerFiltros} vacantes={activas} termino={termino} /><div className="mt-6 flex gap-2"><button type="button" className="boton-secundario flex-1" onClick={() => establecerFiltros(filtrosVacios)}>Limpiar</button><button type="button" className="boton-principal flex-1" onClick={() => establecerFiltrosAbiertos(false)}>Ver {filtradas.length} resultados</button></div></VentanaModal>}
-    {postulando && elegida && <VentanaModal titulo="Confirmar postulación" narrow onClose={() => establecerPostulando(false)}><div className="space-y-5"><div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p className="text-sm font-bold">{elegida.titulo}</p><p className="mt-1 text-sm text-slate-500">{elegida.empresa} · {formatearSalario(elegida.salarioMinimo)} – {formatearSalario(elegida.salarioMaximo)}</p></div><div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Tu perfil se enviará con estos datos</p><p className="mt-3 font-semibold">{perfil.nombre}</p><p className="mt-1 text-sm text-slate-500">{perfil.correo} · {perfil.ubicacion}</p><div className="mt-3 flex flex-wrap gap-1.5">{perfil.habilidades.map(elemento => <span key={elemento.nombre} className="insignia bg-[#FEF9DF] text-[#745500] dark:bg-[#514324] dark:text-[#F6F0B3]">{elemento.nombre}</span>)}</div></div><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700"><input className="mt-1 h-4 w-4 accent-[#CD9901]" type="checkbox" checked={perfil.aceptaWhatsapp} onChange={evento => actualizarPerfil({ aceptaWhatsapp: evento.target.checked })} /><span><strong className="block">Recibir novedades por WhatsApp</strong><span className="mt-1 block text-xs leading-5 text-slate-500">Autorizo mensajes sobre cambios de estatus. Puedo darme de baja cuando quiera. (Simulación: no se enviarán mensajes).</span></span></label><CargaDocumentos alCambiar={establecerDocumentos} />{errorDocumentos && <p role="alert" className="text-sm font-semibold text-red-600">{errorDocumentos}</p>}<button type="button" className="boton-principal w-full" onClick={realizarPostulacion}><CheckCircle2 size={17} /> Confirmar y postularme</button></div></VentanaModal>}
+    {postulando && elegida && <VentanaModal titulo="Confirmar postulación" narrow onClose={() => establecerPostulando(false)}><div className="space-y-5"><div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p className="text-sm font-bold">{elegida.titulo}</p><p className="mt-1 text-sm text-slate-500">{elegida.empresa} · {formatearSalario(elegida.salarioMinimo)} – {formatearSalario(elegida.salarioMaximo)}</p></div><div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Tu perfil se enviará con estos datos</p><p className="mt-3 font-semibold">{perfil.nombre}</p><p className="mt-1 text-sm text-slate-500">{perfil.correo} · {perfil.ubicacion}</p><div className="mt-3 flex flex-wrap gap-1.5">{perfil.habilidades.map(elemento => <span key={elemento.nombre} className="insignia bg-[#FEF9DF] text-[#745500] dark:bg-[#514324] dark:text-[#F6F0B3]">{elemento.nombre}</span>)}</div></div><div><p className="mb-2 text-sm font-bold">Tu CV</p><SeccionCv compacta tieneCv={!!perfil.tieneCv} alCambiar={() => void recargarPerfil()} /><p className="mt-2 text-xs text-slate-500">{perfil.tieneCv ? 'El reclutador verá el CV de tu perfil.' : 'Es opcional, pero ayuda a que te elijan: el reclutador lo verá junto con tu perfil.'}</p></div><p className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Te avisaremos por correo cada cambio de estado; si vinculas tu WhatsApp en «Mi cuenta», también por ahí.</p><button type="button" className="boton-principal w-full" onClick={realizarPostulacion}><CheckCircle2 size={17} /> Confirmar y postularme</button></div></VentanaModal>}
     {folio && <VentanaModal titulo="¡Postulación enviada!" narrow onClose={() => establecerFolio(null)}><div className="space-y-4 text-center"><div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={31} /></div><p className="text-sm text-slate-600 dark:text-slate-300">Tu perfil se envió correctamente. Guarda este folio para consultar el avance.</p><div className="rounded-xl border border-dashed border-[#D4AF36] bg-[#FEF9DF] p-4 text-lg font-extrabold tracking-[.12em] text-[#745500] dark:border-[#D4AF36] dark:bg-[#514324] dark:text-[#F6F0B3]">{folio}</div><div className="flex gap-2"><button type="button" className="boton-secundario flex-1" onClick={() => establecerFolio(null)}>Seguir buscando</button><button type="button" className="boton-principal flex-1" onClick={() => { establecerFolio(null); alVerPostulaciones() ;}}>Mis postulaciones <ArrowRight size={15} /></button></div><p className="flex items-center justify-center gap-1 text-xs text-slate-400"><Bell size={13} /> Los cambios de estado aparecerán en tu tablero.</p></div></VentanaModal>}
   </div>;
 }

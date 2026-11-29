@@ -18,12 +18,14 @@ public static class DependencyInjection
         servicios.AddDbContext<PostulacionesDbContext>(o => Configurar(o, conexion));
         servicios.AddScoped<IPostulacionRepositorio, PostulacionRepositorio>();
         servicios.AddScoped<IReplicas, Replicas>();
+        servicios.AddScoped<IVacantesAbiertas, VacantesAbiertas>();
         servicios.AddScoped<IGeneradorFolio, GeneradorFolio>();
         servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
         servicios.AddSingleton(TimeProvider.System);
         servicios.AddScoped<ServicioCandidato>();
         servicios.AddScoped<ServicioReclutador>();
         servicios.AddScoped<ServicioCierre>();
+        servicios.AddScoped<ServicioAlertas>();
         // La API registra antes su implementacion con SignalR; si no hay, no se avisa.
         servicios.TryAddSingleton<IAvisosTiempoReal, SinAvisosTiempoReal>();
         return servicios;

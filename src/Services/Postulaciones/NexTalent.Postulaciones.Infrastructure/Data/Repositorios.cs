@@ -63,6 +63,22 @@ public sealed class Replicas(PostulacionesDbContext db) : IReplicas
     }
 }
 
+/// <summary>HU-07.02: vacantes abiertas con su rango salarial y habilidades, para armar alertas.</summary>
+public sealed class VacantesAbiertas(PostulacionesDbContext db) : IVacantesAbiertas
+{
+    public async Task<IReadOnlyList<VacanteParaAlerta>> ListarAsync(CancellationToken ct)
+    {
+        var abiertas = await db.Vacantes.AsNoTracking().Where(v => v.Abierta).ToListAsync(ct);
+        var ids = abiertas.Select(v => v.VacanteId).ToList();
+        var habilidades = (await db.VacanteHabilidades.AsNoTracking().Where(h => ids.Contains(h.VacanteId)).ToListAsync(ct))
+            .ToLookup(h => h.VacanteId, h => new HabilidadVacante(h.HabilidadId, h.Nivel, h.Requerida));
+
+        return [.. abiertas.Select(v => new VacanteParaAlerta(
+            v.VacanteId, v.Titulo, v.NombreEmpresa ?? "", v.SalarioMin, v.SalarioMax, v.TipoSalario,
+            v.ExpiraEn, v.ActualizadaEn, [.. habilidades[v.VacanteId]]))];
+    }
+}
+
 /// <summary>Folio NT-000001, de una secuencia de SQL Server. Puede dejar huecos.</summary>
 public sealed class GeneradorFolio(PostulacionesDbContext db) : IGeneradorFolio
 {

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, MessageCircle, Send, ShieldCheck } from 'lucide-react';
 import { mensajeDeError } from '../api/cliente';
-import { estadoVinculacion, mensajesSimulador, solicitarCodigo, verificarCodigo } from '../api/whatsapp';
+import { cambiarFrecuencia, enviarAlertaSimulada, estadoVinculacion, mensajesSimulador, solicitarCodigo, tocarBotonSimulado, verificarCodigo, type FrecuenciaAlertas, type MensajeSimulado } from '../api/whatsapp';
 import type { RolUsuario } from '../tipos';
 
 type Paso = 'numero' | 'codigo' | 'vinculado';
@@ -22,6 +22,11 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
   const [error, establecerError] = useState('');
   const [enviando, establecerEnviando] = useState(false);
   const [codigoSimulado, establecerCodigoSimulado] = useState('');
+  // HU-07.02: alertas de vacantes compatibles (P-01).
+  const [frecuencia, establecerFrecuencia] = useState<FrecuenciaAlertas>('Ninguna');
+  const [alerta, establecerAlerta] = useState<MensajeSimulado | null>(null);
+  const [respuestaSimulada, establecerRespuestaSimulada] = useState('');
+  const [simulando, establecerSimulando] = useState(false);
 
   const limpio = celular.replace(/\D/g, '');
 
@@ -31,6 +36,7 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
     estadoVinculacion().then(estado => {
       if (!vigente || !estado.vinculado) return;
       if (estado.numero) establecerCelular(estado.numero);
+      establecerFrecuencia(estado.frecuenciaAlertas ?? 'Ninguna');
       establecerMensaje(`Tu WhatsApp ${estado.numero ? `terminado en ${estado.numero.slice(-4)} ` : ''}está vinculado.`);
       establecerPaso('vinculado');
     }).catch(() => { /* Si Notificaciones no responde, se puede vincular normalmente. */ });
@@ -63,6 +69,36 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
     finally { establecerEnviando(false); }
   };
 
+  const guardarFrecuencia = async (siguiente: FrecuenciaAlertas) => {
+    establecerError('');
+    try { await cambiarFrecuencia(siguiente); establecerFrecuencia(siguiente); }
+    catch (falla) { establecerError(mensajeDeError(falla)); }
+  };
+
+  /** SOLO DESARROLLO: manda la alerta ya y muestra el mensaje como llegaría a WhatsApp. */
+  const simularAlerta = async () => {
+    establecerError(''); establecerRespuestaSimulada(''); establecerSimulando(true);
+    try {
+      const r = await enviarAlertaSimulada();
+      if (r.enviadas === 0) { establecerAlerta(null); establecerError(r.mensaje); return; }
+      establecerAlerta((await mensajesSimulador()).find(m => m.plantilla === 'P-01') ?? null);
+    } catch (falla) { establecerError(mensajeDeError(falla)); }
+    finally { establecerSimulando(false); }
+  };
+
+  /** SOLO DESARROLLO: toca «Postularme» y muestra la confirmación con folio que regresa el sistema. */
+  const simularBoton = async (boton: string) => {
+    if (!alerta) return;
+    establecerError(''); establecerSimulando(true);
+    try {
+      await tocarBotonSimulado(alerta.id, boton);
+      establecerRespuestaSimulada((await mensajesSimulador()).find(m => m.plantilla === 'texto')?.texto ?? 'Sin respuesta.');
+    } catch (falla) { establecerError(mensajeDeError(falla)); }
+    finally { establecerSimulando(false); }
+  };
+  const totalVacantes = alerta ? (alerta.texto.match(/^\d+\. /gm) ?? []).length : 0;
+  const botones = totalVacantes <= 1 ? ['Postularme'] : Array.from({ length: totalVacantes }, (_, i) => `Postularme ${i + 1}`);
+
   /** SOLO DESARROLLO: el WhatsApp está simulado, así que el código se lee del simulador. */
   const verCodigoSimulado = async () => {
     try {
@@ -89,6 +125,15 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
           : <><button type="button" className="boton-principal" disabled={enviando} onClick={comprobar}><ShieldCheck size={16} /> {enviando ? 'Verificando…' : 'Verificar'}</button><button type="button" className="boton-secundario" disabled={enviando} onClick={pedirCodigo}>Reenviar código</button></>}
       </div>
       {import.meta.env.DEV && paso === 'codigo' && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500 dark:border-slate-700"><button type="button" className="font-semibold text-[#956B00] underline dark:text-[#F6F0B3]" onClick={verCodigoSimulado}>Ver código en el simulador (solo desarrollo)</button>{codigoSimulado && <p className="mt-2 font-mono text-base tracking-widest text-slate-700 dark:text-slate-200">{codigoSimulado}</p>}</div>}
+    </div>}
+    {paso === 'vinculado' && rol === 'candidato' && <div className="mt-4 space-y-3">
+      <label className="block"><span className="etiqueta-campo">Alertas de vacantes compatibles</span><select className="campo" value={frecuencia} onChange={evento => void guardarFrecuencia(evento.target.value as FrecuenciaAlertas)}><option value="Ninguna">No recibir alertas</option><option value="Diaria">Diaria (9:00 a. m.)</option><option value="Semanal">Semanal</option></select><span className="mt-1 block text-xs text-slate-500">Máximo 3 vacantes por mensaje, sin repetir las que ya te enviamos. Responde con «Postularme» para postularte desde WhatsApp.</span></label>
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">{error}</p>}
+      {import.meta.env.DEV && frecuencia !== 'Ninguna' && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-xs dark:border-slate-700">
+        <button type="button" className="font-semibold text-[#956B00] underline disabled:opacity-50 dark:text-[#F6F0B3]" disabled={simulando} onClick={() => void simularAlerta()}>Enviar alerta ahora (simulador, solo desarrollo)</button>
+        {alerta && <div className="mt-3 space-y-2"><pre className="whitespace-pre-wrap rounded-lg bg-[#E7F7DC] p-3 font-sans text-[13px] leading-5 text-slate-800 dark:bg-emerald-950 dark:text-emerald-100">{alerta.texto}</pre><div className="flex flex-wrap gap-2">{botones.map(b => <button key={b} type="button" className="boton-secundario !min-h-9 !text-xs" disabled={simulando} onClick={() => void simularBoton(b)}>{b}</button>)}</div></div>}
+        {respuestaSimulada && <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-white p-3 font-sans text-[13px] leading-5 text-slate-800 shadow-sm dark:bg-slate-800 dark:text-slate-100">{respuestaSimulada}</pre>}
+      </div>}
     </div>}
   </section>;
 }

@@ -9,6 +9,7 @@ import { mensajeDeError } from '../api/cliente';
 import * as apiVacantes from '../api/vacantes';
 import { usarAplicacion } from '../contexto/ContextoAplicacion';
 import VinculacionWhatsapp from '../componentes/VinculacionWhatsapp';
+import SeccionCv from '../componentes/SeccionCv';
 import { validarEnlaceEmpresa } from '../datos';
 import type { Habilidad, NivelHabilidad, RolUsuario, PerfilUsuario, PreferenciasReclutador } from '../tipos';
 
@@ -34,7 +35,7 @@ function EditorFotografia({ nombre: nombre, fotografia: fotografia, alCambiarFot
 }
 /** Presenta los campos editables y las preferencias de comunicación. */
 export default function ConfiguracionPerfil({ rol: rol }: { rol: RolUsuario ;}) {
-  const { perfil, guardarPerfil, actualizarPerfil, preferenciasReclutador, actualizarPreferenciasReclutador, catalogoHabilidades, categoriasHabilidades, notificar } = usarAplicacion();
+  const { perfil, guardarPerfil, actualizarPerfil, preferenciasReclutador, actualizarPreferenciasReclutador, catalogoHabilidades, categoriasHabilidades, notificar, recargarPerfil } = usarAplicacion();
   // HU-02.01: habilidades del catálogo con nivel obligatorio, máximo 20.
   const [habilidades, establecerHabilidades] = useState<Habilidad[]>(perfil.habilidades);
   const [habilidadNueva, establecerHabilidadNueva] = useState('');
@@ -119,6 +120,7 @@ evento.preventDefault(); establecerError('');
         <p className="mt-3 text-right text-xs text-slate-400">{habilidades.length}/{MAXIMO_HABILIDADES} · se guardan con «Guardar cambios»</p>
         {misPropuestas.length > 0 && <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800"><h3 className="text-sm font-bold">Tus propuestas</h3><ul className="mt-2 flex flex-wrap gap-2">{misPropuestas.map(x => <li key={x.id} className={`insignia ${x.estado === 'Aprobada' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : x.estado === 'Rechazada' ? 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300' : 'bg-[#FEF9DF] text-[#745500] dark:bg-[#514324] dark:text-[#F6F0B3]'}`}>{x.nombre} · {x.estado === 'Aprobada' ? 'aprobada: ya puedes agregarla' : x.estado === 'Rechazada' ? 'no aceptada' : 'en revisión'}</li>)}</ul></div>}
       </section>}
+      {rol === 'candidato' && <SeccionCv tieneCv={!!perfil.tieneCv} alCambiar={() => void recargarPerfil()} />}
       <VinculacionWhatsapp rol={rol} celularInicial={rol === 'candidato' ? candidato.celular : reclutador.celular}
         alVincular={celular => rol === 'candidato'
           ? actualizarPerfil({ aceptaWhatsapp: true })
