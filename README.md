@@ -200,7 +200,9 @@ dotnet test --solution NexTalent.sln
 ## Limitaciones conocidas
 
 - Cualquier reclutador autenticado puede ver el perfil y el CV de un candidato si conoce su id (el tablero solo muestra los de sus vacantes).
-- `completitud_pct` del perfil no se recalcula al editarlo.
+- **Sesión JWT sin refresh token (`Jwt__ExpiresMinutes: 480`):** aunque existe la tabla `identidad.refresh_token`, `AuthController` solo emite el JWT de acceso. En `docker-compose.yml` se fija `Jwt__ExpiresMinutes` en `480` minutos (8 horas) por defecto en lugar de los 15 minutos con refresh token de 7 días especificados en RNF-04.
+- **Esquema `[HangFireVacantes]`:** `NexTalent.Vacantes.Api` configura Hangfire con `SchemaName = "HangFireVacantes"` (`PrepareSchemaIfNecessary = true`) para aislar sus tareas de `[HangFire]` (Notificaciones). `Database/Scripts/00_Crear_Esquemas.sql` y los permisos de `02_Objetos_Extra.sql` solo contemplan `[HangFire]` (para `svc_notificaciones`).
+- **Caducidad de vacantes con estado `"Cerrada"`:** `TrabajoCaducidadVacantes` marca las vacantes vencidas como `"Cerrada"` y publica `VacanteCerrada` (`Causa = "Caducidad"`), aunque la restricción `CK_Vacante_Estado` contempla también `"Caducada"`. `ReglasVigenciaVacante.PuedeRenovar` acepta ambos estados y `sp_BuscarVacantes` solo lista `"Publicada"`.
 - WhatsApp usa el simulador en local; para enviar de verdad hacen falta las credenciales de WhatsApp Cloud API. El correo solo se registra en el log y en `notificacion` (`SimuladorCorreo`): todavía no hay proveedor SMTP.
 
 ## Cómo trabajamos
