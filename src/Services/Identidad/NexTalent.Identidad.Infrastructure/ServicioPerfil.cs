@@ -124,7 +124,8 @@ public sealed class ServicioPerfil(
         [.. c.Habilidades.OrderBy(h => h.HabilidadId).Select(h => new HabilidadPerfilDto(h.HabilidadId, h.Nivel, NombreNivel(h.Nivel)))],
         sensibles
             ? new DatosSensiblesDto(c.Curp, c.Calle, c.NumeroExterior, c.Colonia, c.MunicipioAlcaldia, c.EstadoMx, c.CodigoPostal)
-            : null);
+            : null,
+        c.CvPerfilUrl is not null);
 
     private static string NombreNivel(byte nivel) => nivel switch
     {

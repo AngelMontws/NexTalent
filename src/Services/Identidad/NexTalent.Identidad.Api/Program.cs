@@ -30,6 +30,10 @@ if (!string.IsNullOrWhiteSpace(conexion))
     builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<IServicioPerfil, ServicioPerfil>();
     builder.Services.AddScoped<ServicioRegistro>();
+    builder.Services.AddScoped<ServicioEmpresas>();
+    // HU-02.02: CV en disco. En Docker, volumen identidad-archivos (ver docker-compose.yml).
+    var carpetaCv = builder.Configuration["Archivos:CarpetaCv"] ?? Path.Combine(Path.GetTempPath(), "nextalent-cv");
+    builder.Services.AddScoped(sp => new AlmacenCv(sp.GetRequiredService<NexTalent.Identidad.Infrastructure.Persistence.IdentidadDbContext>(), carpetaCv));
 
     if (builder.Configuration["RabbitMq:Host"] is { Length: > 0 } rabbit)
     {
