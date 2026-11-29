@@ -3,8 +3,18 @@ using System.Text.RegularExpressions;
 
 namespace NexTalent.Identidad.Application;
 
+public enum ResultadoAprobacionReclutador
+{
+    Aprobado,
+    NoEncontrado,
+    YaAprobado,
+    EmpresaNoAprobada,
+    SinPermiso
+}
+
 /// <summary>
-/// HU-01.02 y HU-08.01: reglas del registro de empresa y de su verificación por el administrador.
+/// HU-01.02 y HU-08.01: reglas del registro de empresa, verificación por el administrador
+/// y aprobación de reclutadores adicionales vinculados por RFC.
 /// RFC de persona moral (12) o física (13): letras, fecha AAMMDD válida y homoclave de 3.
 /// </summary>
 public static partial class ReglasEmpresa
@@ -40,6 +50,22 @@ public static partial class ReglasEmpresa
         return m.Length < MotivoMinimo
             ? $"Escribe el motivo (mínimo {MotivoMinimo} caracteres)."
             : m.Length > MotivoMaximo ? $"El motivo admite hasta {MotivoMaximo} caracteres." : null;
+    }
+
+    /// <summary>
+    /// HU-01.02 c2: solo se puede aprobar a un reclutador pendiente si la empresa ya fue aprobada.
+    /// </summary>
+    public static ResultadoAprobacionReclutador EvaluarAprobacionReclutador(
+        bool empresaVerificada, string? estadoVerificacion, bool reclutadorYaAprobado)
+    {
+        if (!empresaVerificada || !string.Equals(estadoVerificacion, Aprobada, StringComparison.Ordinal))
+        {
+            return ResultadoAprobacionReclutador.EmpresaNoAprobada;
+        }
+
+        return reclutadorYaAprobado
+            ? ResultadoAprobacionReclutador.YaAprobado
+            : ResultadoAprobacionReclutador.Aprobado;
     }
 
     [GeneratedRegex(@"^[A-ZÑ&]{3,4}(?<fecha>\d{6})[A-Z\d]{3}$")]

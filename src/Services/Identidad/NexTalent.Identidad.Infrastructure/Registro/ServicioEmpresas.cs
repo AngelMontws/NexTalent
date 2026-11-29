@@ -25,9 +25,13 @@ public sealed record EmpresaEnCola(
     Guid EmpresaId, string Nombre, string Rfc, string Estado, DateTime CreadaEn,
     IReadOnlyList<string> Reclutadores, string? UltimoMotivo);
 
+/// <summary>Reclutador vinculado a una empresa (HU-01.02 c2).</summary>
+public sealed record ReclutadorEmpresaDto(
+    Guid UsuarioId, string NombreContacto, string Email, bool AprobadoEmpresa);
+
 public enum ResultadoDecision { Hecha, NoEncontrada, YaDecidida, MotivoInvalido }
 
-/// <summary>HU-01.02 (registro de empresa) y HU-08.01 (verificación por el administrador).</summary>
+/// <summary>HU-01.02 (registro de empresa y aprobación de reclutadores) y HU-08.01 (verificación por el administrador).</summary>
 public sealed class ServicioEmpresas(
     IdentidadDbContext db, ServicioRegistro registro, TimeProvider reloj, IPublishEndpoint? bus = null)
 {
@@ -173,5 +177,85 @@ public sealed class ServicioEmpresas(
 
         await db.SaveChangesAsync(ct);
         return ResultadoDecision.Hecha;
+    }
+
+    /// <summary>Lista los reclutadores de la empresa (pendientes primero).</summary>
+    public async Task<IReadOnlyList<ReclutadorEmpresaDto>?> ListarReclutadoresAsync(Guid empresaId, CancellationToken ct)
+    {
+        var existe = await db.Empresas.AsNoTracking().AnyAsync(e => e.Id == empresaId, ct);
+        if (!existe)
+        {
+            return null;
+        }
+
+        return await db.Reclutadores.AsNoTracking()
+            .Where(r => r.EmpresaId == empresaId)
+            .OrderBy(r => r.AprobadoEmpresa)
+            .ThenBy(r => r.NombreContacto)
+            .Select(r => new ReclutadorEmpresaDto(r.UsuarioId, r.NombreContacto, r.Usuario.Email, r.AprobadoEmpresa))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>Lista los reclutadores de la empresa del reclutador autenticado (requiere estar aprobado).</summary>
+    public async Task<(bool Permitido, IReadOnlyList<ReclutadorEmpresaDto> Reclutadores)> ListarReclutadoresDeMiEmpresaAsync(
+        Guid usuarioId, CancellationToken ct)
+    {
+        var actual = await db.Reclutadores.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.UsuarioId == usuarioId, ct);
+
+        if (actual is null || !actual.AprobadoEmpresa)
+        {
+            return (false, []);
+        }
+
+        var lista = await ListarReclutadoresAsync(actual.EmpresaId, ct) ?? [];
+        return (true, lista);
+    }
+
+    /// <summary>HU-01.02 c2: un reclutador aprobado aprueba a otro reclutador pendiente de su misma empresa.</summary>
+    public async Task<ResultadoAprobacionReclutador> AprobarReclutadorPorEmpresaAsync(
+        Guid aprobadorUsuarioId, Guid reclutadorUsuarioId, CancellationToken ct)
+    {
+        var aprobador = await db.Reclutadores.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.UsuarioId == aprobadorUsuarioId, ct);
+
+        if (aprobador is null || !aprobador.AprobadoEmpresa)
+        {
+            return ResultadoAprobacionReclutador.SinPermiso;
+        }
+
+        return await AprobarReclutadorEnEmpresaAsync(aprobador.EmpresaId, reclutadorUsuarioId, ct);
+    }
+
+    /// <summary>HU-01.02 c2: el administrador aprueba a un reclutador pendiente de una empresa ya aprobada.</summary>
+    public Task<ResultadoAprobacionReclutador> AprobarReclutadorPorAdminAsync(
+        Guid empresaId, Guid reclutadorUsuarioId, CancellationToken ct) =>
+        AprobarReclutadorEnEmpresaAsync(empresaId, reclutadorUsuarioId, ct);
+
+    private async Task<ResultadoAprobacionReclutador> AprobarReclutadorEnEmpresaAsync(
+        Guid empresaId, Guid reclutadorUsuarioId, CancellationToken ct)
+    {
+        var reclutador = await db.Reclutadores
+            .Include(r => r.Empresa)
+            .FirstOrDefaultAsync(r => r.UsuarioId == reclutadorUsuarioId && r.EmpresaId == empresaId, ct);
+
+        if (reclutador is null)
+        {
+            return ResultadoAprobacionReclutador.NoEncontrado;
+        }
+
+        var evaluacion = ReglasEmpresa.EvaluarAprobacionReclutador(
+            reclutador.Empresa.Verificada,
+            reclutador.Empresa.EstadoVerificacion,
+            reclutador.AprobadoEmpresa);
+
+        if (evaluacion != ResultadoAprobacionReclutador.Aprobado)
+        {
+            return evaluacion;
+        }
+
+        reclutador.AprobadoEmpresa = true;
+        await db.SaveChangesAsync(ct);
+        return ResultadoAprobacionReclutador.Aprobado;
     }
 }

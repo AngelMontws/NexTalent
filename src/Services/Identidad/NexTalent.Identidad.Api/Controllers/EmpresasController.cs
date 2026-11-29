@@ -10,7 +10,7 @@ public sealed record SolicitudDecisionEmpresa(string? Motivo);
 
 /// <summary>
 /// Por el gateway: /api/empresas/**.
-/// HU-01.02: registro de empresa con RFC. HU-08.01: cola de verificación del administrador.
+/// HU-01.02: registro de empresa con RFC y aprobación de reclutadores. HU-08.01: cola de verificación del administrador.
 /// </summary>
 [ApiController]
 [Route("empresas")]
@@ -57,6 +57,46 @@ public sealed class EmpresasController(IServiceProvider servicios) : ControllerB
         return await servicio.MiEmpresaAsync(id, ct) is { } empresa ? Ok(empresa) : NotFound();
     }
 
+    /// <summary>HU-01.02 c2: un reclutador aprobado lista a los reclutadores de su empresa.</summary>
+    [HttpGet("mia/reclutadores")]
+    [Authorize]
+    public async Task<IActionResult> ListarReclutadoresPropios(CancellationToken ct)
+    {
+        if (!TieneRol("Reclutador") || UsuarioId() is not { } id)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        if (servicios.GetService<ServicioEmpresas>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        var (permitido, reclutadores) = await servicio.ListarReclutadoresDeMiEmpresaAsync(id, ct);
+        return permitido
+            ? Ok(reclutadores)
+            : Problem(statusCode: StatusCodes.Status403Forbidden,
+                title: "Tu cuenta de reclutador aun no esta aprobada por tu empresa.");
+    }
+
+    /// <summary>HU-01.02 c2: un reclutador aprobado aprueba a un reclutador pendiente de su misma empresa.</summary>
+    [HttpPost("mia/reclutadores/{reclutadorId:guid}/aprobar")]
+    [Authorize]
+    public async Task<IActionResult> AprobarReclutadorPropio(Guid reclutadorId, CancellationToken ct)
+    {
+        if (!TieneRol("Reclutador") || UsuarioId() is not { } id)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        if (servicios.GetService<ServicioEmpresas>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        return MapearResultadoAprobacion(await servicio.AprobarReclutadorPorEmpresaAsync(id, reclutadorId, ct));
+    }
+
     /// <summary>Solo administrador. estado: Pendiente (por defecto), Aprobada, Rechazada o vacío para todas.</summary>
     [HttpGet]
     [Authorize]
@@ -74,6 +114,42 @@ public sealed class EmpresasController(IServiceProvider servicios) : ControllerB
 
         var filtro = estado is null ? ReglasEmpresa.Pendiente : estado.Trim() is { Length: > 0 } e ? e : null;
         return Ok(await servicio.ListarAsync(filtro, ct));
+    }
+
+    /// <summary>Solo administrador: lista los reclutadores de una empresa.</summary>
+    [HttpGet("{id:guid}/reclutadores")]
+    [Authorize]
+    public async Task<IActionResult> ListarReclutadores(Guid id, CancellationToken ct)
+    {
+        if (!TieneRol("Administrador"))
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Solo un administrador puede consultar reclutadores.");
+        }
+
+        if (servicios.GetService<ServicioEmpresas>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        return await servicio.ListarReclutadoresAsync(id, ct) is { } lista ? Ok(lista) : NotFound();
+    }
+
+    /// <summary>Solo administrador: aprueba un reclutador pendiente de una empresa ya aprobada.</summary>
+    [HttpPost("{id:guid}/reclutadores/{reclutadorId:guid}/aprobar")]
+    [Authorize]
+    public async Task<IActionResult> AprobarReclutador(Guid id, Guid reclutadorId, CancellationToken ct)
+    {
+        if (!TieneRol("Administrador"))
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Solo un administrador puede aprobar reclutadores.");
+        }
+
+        if (servicios.GetService<ServicioEmpresas>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        return MapearResultadoAprobacion(await servicio.AprobarReclutadorPorAdminAsync(id, reclutadorId, ct));
     }
 
     [HttpPost("{id:guid}/aprobar")]
@@ -107,6 +183,21 @@ public sealed class EmpresasController(IServiceProvider servicios) : ControllerB
             }))
         };
     }
+
+    private IActionResult MapearResultadoAprobacion(ResultadoAprobacionReclutador resultado) => resultado switch
+    {
+        ResultadoAprobacionReclutador.Aprobado => NoContent(),
+        ResultadoAprobacionReclutador.NoEncontrado => NotFound(),
+        ResultadoAprobacionReclutador.YaAprobado => Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "Este reclutador ya fue aprobado."),
+        ResultadoAprobacionReclutador.EmpresaNoAprobada => Problem(
+            statusCode: StatusCodes.Status409Conflict,
+            title: "La empresa debe estar aprobada antes de aprobar reclutadores."),
+        _ => Problem(
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "Tu cuenta de reclutador aun no esta aprobada por tu empresa.")
+    };
 
     private Guid? UsuarioId() => Guid.TryParse(User.FindFirstValue("sub"), out var id) && id != Guid.Empty ? id : null;
 
