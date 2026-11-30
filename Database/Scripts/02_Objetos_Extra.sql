@@ -31,12 +31,6 @@ BEGIN
 END;
 GO
 
-IF SCHEMA_ID(N'HangFire') IS NULL
-BEGIN
-    EXEC(N'CREATE SCHEMA [HangFire]');
-END;
-GO
-
 IF SCHEMA_ID(N'HangFireVacantes') IS NULL
 BEGIN
     EXEC(N'CREATE SCHEMA [HangFireVacantes]');
@@ -121,8 +115,20 @@ END;
 GO
 
 /* ==========================================================================================
- * 3. TVP Y PROCEDIMIENTO ALMACENADO vacantes.sp_BuscarVacantes (RNF-01 + DAPPER)
+ * 3. TVP Y PROCEDIMIENTOS ALMACENADOS DE BÚSQUEDA Y CONTEO FACETADO (RNF-01 / HU-04.02)
+ *    Nota: cada procedimiento mantiene una rama FTS (CONTAINS, LANGUAGE 3082) y una rama
+ *    de respaldo CI_AI para instancias sin Full-Text Search; en ejecución solo se compila una.
  * ========================================================================================== */
+IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NULL
+BEGIN
+    CREATE TYPE [vacantes].[FiltroHabilidadTipo] AS TABLE
+    (
+        [habilidad_id] uniqueidentifier NOT NULL PRIMARY KEY,
+        [nivel_minimo] tinyint NULL
+    );
+END;
+GO
+
 /* ==========================================================================================
  * 3.1 PROCEDIMIENTO DE CONTEO POR OPCION DE FILTRO (HU-04.02 c1 / CDA-04.2)
  *     Excluye vacantes cerradas/caducadas y evalua @salario_min contra salario_max.
@@ -465,16 +471,9 @@ END;
 ');
 END;
 GO
-IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NULL
-BEGIN
-    CREATE TYPE [vacantes].[FiltroHabilidadTipo] AS TABLE
-    (
-        [habilidad_id] uniqueidentifier NOT NULL PRIMARY KEY,
-        [nivel_minimo] tinyint NULL
-    );
-END;
-GO
-
+/* ==========================================================================================
+ * 3.2 PROCEDIMIENTO DE BÚSQUEDA PAGINADA vacantes.sp_BuscarVacantes (RNF-01 + DAPPER)
+ * ========================================================================================== */
 IF OBJECT_ID(N'[vacantes].[vacante]', N'U') IS NOT NULL
    AND OBJECTPROPERTY(OBJECT_ID(N'[vacantes].[vacante]'), 'TableHasFulltextIndex') = 1
 BEGIN
@@ -746,42 +745,63 @@ END;
 GO
 
 /* ==========================================================================================
- * 6. SEGURIDAD DE MÍNIMO PRIVILEGIO POR MICROSERVICIO (LOGINS, USUARIOS, GRANT Y DENY)
- *    Nota: en despliegue productivo, rotar las contraseñas de los logins mediante ALTER LOGIN.
+ * 6. SEGURIDAD DE MÍNIMO PRIVILEGIO POR MICROSERVICIO (LOGINS / USUARIOS CONTENIDOS, GRANT Y DENY)
+ *    - Azure SQL Database (EngineEdition = 5): crea usuarios contenidos directamente en la BD.
+ *    - SQL Server Docker / VM / Local (EngineEdition <> 5): crea logins en instancia y usuarios.
+ *    Nota: en despliegue productivo, rotar las contraseñas mediante ALTER USER / ALTER LOGIN.
  * ========================================================================================== */
-IF IS_SRVROLEMEMBER('securityadmin') = 1 OR IS_SRVROLEMEMBER('sysadmin') = 1
+IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 5
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_identidad')
-        CREATE LOGIN [svc_identidad] WITH PASSWORD = N'NxT!Svc_Identidad#2026_ChangeMe', CHECK_POLICY = OFF;
+    IF DATABASE_PRINCIPAL_ID(N'svc_identidad') IS NULL
+        EXEC(N'CREATE USER [svc_identidad] WITH PASSWORD = N''NxT!Svc_Identidad#2026_ChangeMe'', DEFAULT_SCHEMA = [identidad];');
 
-    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_vacantes')
-        CREATE LOGIN [svc_vacantes] WITH PASSWORD = N'NxT!Svc_Vacantes#2026_ChangeMe', CHECK_POLICY = OFF;
+    IF DATABASE_PRINCIPAL_ID(N'svc_vacantes') IS NULL
+        EXEC(N'CREATE USER [svc_vacantes] WITH PASSWORD = N''NxT!Svc_Vacantes#2026_ChangeMe'', DEFAULT_SCHEMA = [vacantes];');
 
-    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_postulaciones')
-        CREATE LOGIN [svc_postulaciones] WITH PASSWORD = N'NxT!Svc_Postulaciones#2026_ChangeMe', CHECK_POLICY = OFF;
+    IF DATABASE_PRINCIPAL_ID(N'svc_postulaciones') IS NULL
+        EXEC(N'CREATE USER [svc_postulaciones] WITH PASSWORD = N''NxT!Svc_Postulaciones#2026_ChangeMe'', DEFAULT_SCHEMA = [postulaciones];');
 
-    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_notificaciones')
-        CREATE LOGIN [svc_notificaciones] WITH PASSWORD = N'NxT!Svc_Notificaciones#2026_ChangeMe', CHECK_POLICY = OFF;
+    IF DATABASE_PRINCIPAL_ID(N'svc_notificaciones') IS NULL
+        EXEC(N'CREATE USER [svc_notificaciones] WITH PASSWORD = N''NxT!Svc_Notificaciones#2026_ChangeMe'', DEFAULT_SCHEMA = [notificaciones];');
 
-    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'dba_migrator')
-        CREATE LOGIN [dba_migrator] WITH PASSWORD = N'NxT!Dba_Migrator#2026_ChangeMe', CHECK_POLICY = OFF;
+    IF DATABASE_PRINCIPAL_ID(N'dba_migrator') IS NULL
+        EXEC(N'CREATE USER [dba_migrator] WITH PASSWORD = N''NxT!Dba_Migrator#2026_ChangeMe'';');
+END
+ELSE
+BEGIN
+    IF IS_SRVROLEMEMBER('securityadmin') = 1 OR IS_SRVROLEMEMBER('sysadmin') = 1
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_identidad')
+            EXEC(N'CREATE LOGIN [svc_identidad] WITH PASSWORD = N''NxT!Svc_Identidad#2026_ChangeMe'', CHECK_POLICY = OFF;');
+
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_vacantes')
+            EXEC(N'CREATE LOGIN [svc_vacantes] WITH PASSWORD = N''NxT!Svc_Vacantes#2026_ChangeMe'', CHECK_POLICY = OFF;');
+
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_postulaciones')
+            EXEC(N'CREATE LOGIN [svc_postulaciones] WITH PASSWORD = N''NxT!Svc_Postulaciones#2026_ChangeMe'', CHECK_POLICY = OFF;');
+
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_notificaciones')
+            EXEC(N'CREATE LOGIN [svc_notificaciones] WITH PASSWORD = N''NxT!Svc_Notificaciones#2026_ChangeMe'', CHECK_POLICY = OFF;');
+
+        IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'dba_migrator')
+            EXEC(N'CREATE LOGIN [dba_migrator] WITH PASSWORD = N''NxT!Dba_Migrator#2026_ChangeMe'', CHECK_POLICY = OFF;');
+    END;
+
+    IF DATABASE_PRINCIPAL_ID(N'svc_identidad') IS NULL
+        EXEC(N'CREATE USER [svc_identidad] FOR LOGIN [svc_identidad] WITH DEFAULT_SCHEMA = [identidad];');
+
+    IF DATABASE_PRINCIPAL_ID(N'svc_vacantes') IS NULL
+        EXEC(N'CREATE USER [svc_vacantes] FOR LOGIN [svc_vacantes] WITH DEFAULT_SCHEMA = [vacantes];');
+
+    IF DATABASE_PRINCIPAL_ID(N'svc_postulaciones') IS NULL
+        EXEC(N'CREATE USER [svc_postulaciones] FOR LOGIN [svc_postulaciones] WITH DEFAULT_SCHEMA = [postulaciones];');
+
+    IF DATABASE_PRINCIPAL_ID(N'svc_notificaciones') IS NULL
+        EXEC(N'CREATE USER [svc_notificaciones] FOR LOGIN [svc_notificaciones] WITH DEFAULT_SCHEMA = [notificaciones];');
+
+    IF DATABASE_PRINCIPAL_ID(N'dba_migrator') IS NULL
+        EXEC(N'CREATE USER [dba_migrator] FOR LOGIN [dba_migrator];');
 END;
-GO
-
-IF DATABASE_PRINCIPAL_ID(N'svc_identidad') IS NULL
-    CREATE USER [svc_identidad] FOR LOGIN [svc_identidad] WITH DEFAULT_SCHEMA = [identidad];
-
-IF DATABASE_PRINCIPAL_ID(N'svc_vacantes') IS NULL
-    CREATE USER [svc_vacantes] FOR LOGIN [svc_vacantes] WITH DEFAULT_SCHEMA = [vacantes];
-
-IF DATABASE_PRINCIPAL_ID(N'svc_postulaciones') IS NULL
-    CREATE USER [svc_postulaciones] FOR LOGIN [svc_postulaciones] WITH DEFAULT_SCHEMA = [postulaciones];
-
-IF DATABASE_PRINCIPAL_ID(N'svc_notificaciones') IS NULL
-    CREATE USER [svc_notificaciones] FOR LOGIN [svc_notificaciones] WITH DEFAULT_SCHEMA = [notificaciones];
-
-IF DATABASE_PRINCIPAL_ID(N'dba_migrator') IS NULL
-    CREATE USER [dba_migrator] FOR LOGIN [dba_migrator];
 GO
 
 -- Permisos de svc_identidad: solo [identidad], sin UPDATE/DELETE en bitacora_moderacion_empresa.
@@ -789,7 +809,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[identidad] TO [svc_identidad];
 IF OBJECT_ID(N'[identidad].[bitacora_moderacion_empresa]', N'U') IS NOT NULL
     DENY UPDATE, DELETE ON OBJECT::[identidad].[bitacora_moderacion_empresa] TO [svc_identidad];
 
--- Permisos de svc_vacantes: solo [vacantes] + ejecucion de sp_BuscarVacantes y TVP, sin UPDATE/DELETE en bitacora_moderacion.
+-- Permisos de svc_vacantes: [vacantes] (SPs y TVP, sin UPDATE/DELETE en bitacora_moderacion) y [HangFireVacantes].
 GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[vacantes] TO [svc_vacantes];
 IF OBJECT_ID(N'[vacantes].[sp_BuscarVacantes]', N'P') IS NOT NULL
     GRANT EXECUTE ON OBJECT::[vacantes].[sp_BuscarVacantes] TO [svc_vacantes];
@@ -799,6 +819,8 @@ IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NOT NULL
     GRANT EXECUTE ON TYPE::[vacantes].[FiltroHabilidadTipo] TO [svc_vacantes];
 IF OBJECT_ID(N'[vacantes].[bitacora_moderacion]', N'U') IS NOT NULL
     DENY UPDATE, DELETE ON OBJECT::[vacantes].[bitacora_moderacion] TO [svc_vacantes];
+GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CONTROL ON SCHEMA::[HangFireVacantes] TO [svc_vacantes];
+GRANT CREATE TABLE TO [svc_vacantes];
 
 -- Permisos de svc_postulaciones: solo [postulaciones] + NEXT VALUE FOR folio_seq, sin UPDATE/DELETE en historial_estado.
 GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[postulaciones] TO [svc_postulaciones];
@@ -811,16 +833,6 @@ IF OBJECT_ID(N'[postulaciones].[historial_estado]', N'U') IS NOT NULL
 GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[notificaciones] TO [svc_notificaciones];
 GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CONTROL ON SCHEMA::[HangFire] TO [svc_notificaciones];
 GRANT CREATE TABLE TO [svc_notificaciones];
--- Permisos de svc_vacantes: [vacantes] (con sp_BuscarVacantes y TVP, sin UPDATE/DELETE en bitacora_moderacion) y [HangFireVacantes] para PrepareSchemaIfNecessary.
-GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::[vacantes] TO [svc_vacantes];
-IF OBJECT_ID(N'[vacantes].[sp_BuscarVacantes]', N'P') IS NOT NULL
-    GRANT EXECUTE ON OBJECT::[vacantes].[sp_BuscarVacantes] TO [svc_vacantes];
-IF TYPE_ID(N'[vacantes].[FiltroHabilidadTipo]') IS NOT NULL
-    GRANT EXECUTE ON TYPE::[vacantes].[FiltroHabilidadTipo] TO [svc_vacantes];
-IF OBJECT_ID(N'[vacantes].[bitacora_moderacion]', N'U') IS NOT NULL
-    DENY UPDATE, DELETE ON OBJECT::[vacantes].[bitacora_moderacion] TO [svc_vacantes];
-GRANT SELECT, INSERT, UPDATE, DELETE, ALTER, CONTROL ON SCHEMA::[HangFireVacantes] TO [svc_vacantes];
-GRANT CREATE TABLE TO [svc_vacantes];
 
 -- Permisos de dba_migrator: uso exclusivo en CI/CD y mantenimiento.
 ALTER ROLE [db_ddladmin] ADD MEMBER [dba_migrator];

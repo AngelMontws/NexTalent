@@ -1,7 +1,7 @@
 # 01 — Diagrama Entidad-Relación Lógico y Físico (`NexTalentDb`)
 
 **Proyecto:** NexTalent (`angelmontws/nextalent`) · Equipo Gustambitos (UPIICSA — IPN)  
-**Motor:** Microsoft SQL Server 2025 · Base única `NexTalentDb` con 5 esquemas aislados (`identidad`, `vacantes`, `postulaciones`, `notificaciones`, `HangFire`).  
+**Motor:** Microsoft SQL Server 2025 / Azure SQL Database · Base única `NexTalentDb` con 6 esquemas aislados (`identidad`, `vacantes`, `postulaciones`, `notificaciones`, `HangFire`, `HangFireVacantes`).  
 **Principio rector:** Cero llaves foráneas (`FOREIGN KEY`) entre esquemas. Cada microservicio posee su propia tabla `<esquema>.__EFMigrationsHistory` y sincroniza réplicas ligeras mediante eventos en RabbitMQ respaldados por MassTransit Transactional Outbox.
 
 ---
@@ -11,12 +11,12 @@
 ```mermaid
 flowchart LR
     subgraph ID["[identidad]"]
-        U["usuario / refresh_token"]
+        U["usuario / refresh_token / token_verificacion_correo"]
         C["candidato + exp / form / cand_hab"]
         E["empresa / reclutador / bitacora_empresa"]
     end
 
-    subgraph VA["[vacantes]"]
+    subgraph VA["[vacantes] + [HangFireVacantes]"]
         ER["empresa_resumen (réplica)"]
         V["vacante + vacante_habilidad"]
         H["habilidad (catálogo)"]
@@ -57,6 +57,7 @@ erDiagram
     usuario ||--o| candidato : "1:1"
     usuario ||--o| reclutador : "1:1"
     usuario ||--o{ refresh_token : "1:N"
+    usuario ||--o{ token_verificacion_correo : "1:N"
     candidato ||--o{ candidato_habilidad : "1:N"
     candidato ||--o{ experiencia_laboral : "1:N"
     candidato ||--o{ formacion_academica : "1:N"
@@ -64,7 +65,9 @@ erDiagram
     empresa ||--o{ bitacora_moderacion_empresa : "1:N"
 ```
 
-### 2.2 Esquema `[vacantes]`
+* Además incluye las tablas `InboxState`, `OutboxMessage` y `OutboxState` de MassTransit (Transactional Outbox, RNF-09).
+
+### 2.2 Esquema `[vacantes]` y `[HangFireVacantes]`
 
 ```mermaid
 erDiagram
@@ -74,7 +77,7 @@ erDiagram
     vacante ||--o{ reporte_vacante : "1:N"
 ```
 
-* Además incluye `vacantes.bitacora_moderacion` (inmutable) y las tablas `InboxState`, `OutboxMessage` y `OutboxState` de MassTransit.
+* Además incluye `vacantes.bitacora_moderacion` (inmutable), las tablas `InboxState`, `OutboxMessage` y `OutboxState` de MassTransit, los procedimientos `sp_BuscarVacantes` y `sp_ContarFiltrosVacantes`, y el esquema `[HangFireVacantes]` para las tareas recurrentes de vigencia (aviso día 27 y caducidad día 30).
 
 ### 2.3 Esquema `[postulaciones]`
 
@@ -95,7 +98,7 @@ erDiagram
 * `notificaciones.codigo_whatsapp`: estado y hash HMAC-SHA256 de códigos OTP de 6 dígitos (vigencia 10 min, bloqueo 15 min tras 5 fallos).
 * `notificaciones.mensaje_whatsapp_procesado`: idempotencia de webhooks de Meta.
 * `notificaciones.postulacion_seguimiento`: control de postulaciones activas para el recordatorio de 10 días hábiles (RN-04).
-* `notificaciones.notificacion`: bitácora de envíos y cola de reintentos exponenciales (1, 5 y 15 min + respaldo por correo) sin duplicar texto personal.
+* `notificaciones.notificacion`: bitácora de envíos, lectura en bandeja web (`leida_en`) y cola de reintentos exponenciales (1, 5 y 15 min + respaldo por correo) sin duplicar texto personal.
 * `notificaciones.alerta_vacante_enviada`: control de no repetición en alertas `P-01` y mapeo botón-vacante.
 * `notificaciones.InboxState` / `OutboxMessage` / `OutboxState`: atomicidad transaccional MassTransit (RNF-09).
-* `[HangFire].*`: tablas operativas aisladas para tareas recurrentes.
+* `[HangFire].*`: tablas operativas aisladas para tareas recurrentes de Notificaciones.
