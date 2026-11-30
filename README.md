@@ -85,7 +85,7 @@ Cuatro microservicios .NET 10 con Clean Architecture (`Api`, `Application`, `Dom
 
 Tareas programadas con Hangfire, cada servicio en su propio esquema: `[HangFire]` para Notificaciones y `[HangFireVacantes]` para Vacantes. Si dos servicios comparten esquema, cada uno deshabilita las tareas del otro.
 
-La prueba de caída de RNF-09 (ningún evento se pierde si Notificaciones o RabbitMQ se caen) está en [`docs/pruebas/rnf09-prueba-caida.md`](docs/pruebas/rnf09-prueba-caida.md).
+La prueba de caída de RNF-09 (ningún evento se pierde si Notificaciones o RabbitMQ se caen) está en [`docs/pruebas/rnf09-prueba-caida.md`](docs/pruebas/rnf09-prueba-caida.md), y la de carga (1000 eventos en ráfaga) en [`docs/pruebas/carga-notificaciones.md`](docs/pruebas/carga-notificaciones.md).
 
 ## Gateway y rutas
 

@@ -2,9 +2,14 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+/* Inter (licencia SIL OFL 1.1), subconjunto latino con pesos de 100 a 900 en un solo archivo variable. */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fuentes/inter-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* Define la tipografía y el suavizado global del texto. */
 :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-synthesis: none; -webkit-font-smoothing: antialiased; }
 html { scroll-behavior: smooth; }
+/* Texto secundario (slate-400/500) con contraste de 4.5:1 o más sobre los fondos claros y oscuros (RNF-07). */
+:root { --gris-400: 111 101 83; --gris-500: 104 94 76; }
+.dark { --gris-400: 179 168 144; --gris-500: 173 162 140; }
 /* Establece colores, ancho mínimo y modo oscuro de la página. */
 body { @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100; min-width: 320px; }
 /* Crea clases CSS propias con nombres en español. */

@@ -12,7 +12,6 @@ import * as apiVacantes from '../api/vacantes';
 import { ErrorApi, mensajeDeError, registrarAlVencerSesion } from '../api/cliente';
 import * as apiNotificaciones from '../api/notificaciones';
 import * as apiPostulaciones from '../api/postulaciones';
-import { conectarTiempoReal } from '../api/tiempoReal';
 import { borrarSesion, guardarSesion, leerSesionGuardada, type Sesion } from '../api/sesion';
 import type { Postulacion, EstadoPostulacion, Vacante, NuevaVacante, PerfilUsuario, NotificacionReclutador, PreferenciasReclutador } from '../tipos';
 
@@ -206,7 +205,10 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   recargarBandejaRef.current = recargarBandeja;
   useEffect(() => {
     if (!sesion || sesion.rol === 'administrador') return;
-    return conectarTiempoReal(sesion.token, {
+    // SignalR se descarga solo con sesión iniciada; la pantalla de acceso no lo necesita.
+    let desconectar: (() => void) | null = null;
+    let cancelado = false;
+    void import('../api/tiempoReal').then(({ conectarTiempoReal }) => { if (cancelado) return; desconectar = conectarTiempoReal(sesion.token, {
       alCambiarEstatus: aviso => {
         void recargarRef.current();
         if (sesion.rol === 'candidato') notificar(`${aviso.tituloVacante}: ahora estás en «${apiPostulaciones.estadoEnPantalla(aviso.estadoNuevo)}»`);
@@ -222,7 +224,8 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
         window.setTimeout(() => void recargarBandejaRef.current(), 1500);
       },
       alReconectar: () => { void recargarRef.current(); void recargarBandejaRef.current(); }
-    });
+    }); });
+    return () => { cancelado = true; desconectar?.(); };
   }, [sesion, notificar, empresaActual]);
 
   /** HU-05.01: postula en el servidor y devuelve el folio. Los documentos todavía no se suben. */
