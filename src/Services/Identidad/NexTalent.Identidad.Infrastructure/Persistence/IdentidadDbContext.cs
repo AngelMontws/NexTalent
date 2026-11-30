@@ -2,7 +2,6 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using NexTalent.Identidad.Infrastructure.Persistence.Configurations;
 using NexTalent.Identidad.Infrastructure.Persistence.Entities;
-
 namespace NexTalent.Identidad.Infrastructure.Persistence;
 
 public sealed class IdentidadDbContext(DbContextOptions<IdentidadDbContext> options) : DbContext(options)

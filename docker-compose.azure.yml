@@ -1,0 +1,205 @@
+name: nextalent-azure
+
+# Despliegue en VM Ubuntu de Azure conectado a Azure SQL Database (NextTalentBD).
+# No levanta contenedor de SQL Server local: usa AZURE_SQL_CONNECTION_STRING del archivo .env en la VM.
+
+x-service-common: &service-common
+  build:
+    context: .
+    dockerfile: docker/dotnet/Dockerfile
+  restart: unless-stopped
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+
+x-service-env: &service-env
+  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+  ConnectionStrings__DefaultConnection: ${AZURE_SQL_CONNECTION_STRING:?Falta AZURE_SQL_CONNECTION_STRING en .env}
+  RabbitMQ__Host: rabbitmq
+  RabbitMQ__Port: "5672"
+  RabbitMQ__Username: ${RABBITMQ_USER:?Falta RABBITMQ_USER en .env}
+  RabbitMQ__Password: ${RABBITMQ_PASSWORD:?Falta RABBITMQ_PASSWORD en .env}
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: nextalent-rabbitmq
+    restart: unless-stopped
+    # Solo accesible desde la red interna de Docker (y localhost de la VM para diagnostico SSH).
+    ports:
+      - "127.0.0.1:15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Falta RABBITMQ_USER en .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Falta RABBITMQ_PASSWORD en .env}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  identidad:
+    <<: *service-common
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROYECTO: src/Services/Identidad/NexTalent.Identidad.Api
+        ASSEMBLY: NexTalent.Identidad.Api
+    image: nextalent/identidad:azure
+    container_name: nextalent-identidad
+    environment:
+      <<: *service-env
+      ASPNETCORE_HTTP_PORTS: "5001"
+      DatabaseSeed__RunInitializers: ${DATABASE_SEED_RUN_INITIALIZERS:-false}
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en .env}
+      Jwt__ExpiresMinutes: ${JWT_EXPIRES_MINUTES:-480}
+      Archivos__CarpetaCv: /home/app/cv
+    volumes:
+      - identidad-archivos:/home/app
+
+  vacantes:
+    <<: *service-common
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROYECTO: src/Services/Vacantes/NexTalent.Vacantes.Api
+        ASSEMBLY: NexTalent.Vacantes.Api
+    image: nextalent/vacantes:azure
+    container_name: nextalent-vacantes
+    environment:
+      <<: *service-env
+      ASPNETCORE_HTTP_PORTS: "5002"
+      DatabaseSeed__RunInitializers: ${DATABASE_SEED_RUN_INITIALIZERS:-false}
+      DatabaseSeed__SeedBenchmark50k: "false"
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en .env}
+
+  postulaciones:
+    <<: *service-common
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROYECTO: src/Services/Postulaciones/NexTalent.Postulaciones.Api
+        ASSEMBLY: NexTalent.Postulaciones.Api
+    image: nextalent/postulaciones:azure
+    container_name: nextalent-postulaciones
+    environment:
+      <<: *service-env
+      ASPNETCORE_HTTP_PORTS: "5003"
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en .env}
+      Interno__ApiKey: ${INTERNO_API_KEY:?Falta INTERNO_API_KEY en .env}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: ${RABBITMQ_USER:?Falta RABBITMQ_USER en .env}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Falta RABBITMQ_PASSWORD en .env}
+      DatabaseSeed__RunInitializers: ${DATABASE_SEED_RUN_INITIALIZERS:-false}
+
+  notificaciones:
+    <<: *service-common
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROYECTO: src/Services/Notificaciones/NexTalent.Notificaciones.Api
+        ASSEMBLY: NexTalent.Notificaciones.Api
+    image: nextalent/notificaciones:azure
+    container_name: nextalent-notificaciones
+    environment:
+      <<: *service-env
+      ASPNETCORE_HTTP_PORTS: "5004"
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en .env}
+      Interno__ApiKey: ${INTERNO_API_KEY:?Falta INTERNO_API_KEY en .env}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Username: ${RABBITMQ_USER:?Falta RABBITMQ_USER en .env}
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:?Falta RABBITMQ_PASSWORD en .env}
+      DatabaseSeed__RunInitializers: ${DATABASE_SEED_RUN_INITIALIZERS:-false}
+      Servicios__PostulacionesUrl: http://postulaciones:5003
+      Frontend__BaseUrl: ${FRONTEND_URL:?Falta FRONTEND_URL en .env}
+      Whatsapp__VerifyToken: ${WHATSAPP_VERIFY_TOKEN:-}
+      Whatsapp__AppSecret: ${WHATSAPP_APP_SECRET:-}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__User: ${SMTP_USER:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/dotnet/Dockerfile
+      args:
+        PROYECTO: src/Gateway/NexTalent.Gateway
+        ASSEMBLY: NexTalent.Gateway
+    image: nextalent/gateway:azure
+    container_name: nextalent-gateway
+    restart: unless-stopped
+    # Solo localhost de la VM para validaciones /health de despliegue; el trafico publico entra por Caddy.
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_HTTP_PORTS: "5000"
+      Jwt__Issuer: ${JWT_ISSUER:-NexTalent.Identidad}
+      Jwt__Audience: ${JWT_AUDIENCE:-NexTalent.Api}
+      Jwt__Key: ${JWT_KEY:?Falta JWT_KEY en .env}
+      ReverseProxy__Clusters__identidad__Destinations__principal__Address: http://identidad:5001
+      ReverseProxy__Clusters__vacantes__Destinations__principal__Address: http://vacantes:5002
+      ReverseProxy__Clusters__postulaciones__Destinations__principal__Address: http://postulaciones:5003
+      ReverseProxy__Clusters__notificaciones__Destinations__principal__Address: http://notificaciones:5004
+    depends_on:
+      identidad:
+        condition: service_started
+      vacantes:
+        condition: service_started
+      postulaciones:
+        condition: service_started
+      notificaciones:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+      args:
+        VITE_SIMULADOR_WHATSAPP: ${VITE_SIMULADOR_WHATSAPP:-false}
+    image: nextalent/frontend:azure
+    container_name: nextalent-frontend
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_started
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: nextalent-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
+      CADDY_EMAIL: ${CADDY_EMAIL:-admin@nextalent.mx}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+
+volumes:
+  rabbitmq-data:
+  identidad-archivos:
+  caddy-data:
+  caddy-config:

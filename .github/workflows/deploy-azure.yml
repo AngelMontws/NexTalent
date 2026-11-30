@@ -1,0 +1,92 @@
+name: Desplegar NexTalent en Azure VM
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-azure-vm
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Actualizar contenedores y BD en Azure VM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conectar por SSH a la VM de Azure y desplegar
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.AZURE_VM_HOST }}
+          username: ${{ secrets.AZURE_VM_USER }}
+          key: ${{ secrets.AZURE_VM_SSH_KEY }}
+          port: 22
+          command_timeout: 15m
+          script_stop: true
+          script: |
+            set -euo pipefail
+            cd /opt/nextalent
+
+            echo ">>> 1. Descargando últimos cambios de main..."
+            git fetch origin main
+            git checkout main
+            git reset --hard origin/main
+
+            if [ ! -f .env ]; then
+              echo "ERROR: Falta el archivo /opt/nextalent/.env en la VM."
+              exit 1
+            fi
+
+            echo ">>> 2. Verificando migraciones SQL idempotentes en Azure SQL (si sqlcmd está disponible)..."
+            set -a
+            source .env
+            set +a
+
+            SQLCMD_BIN=""
+            if command -v sqlcmd >/dev/null 2>&1; then
+              SQLCMD_BIN="sqlcmd"
+            elif [ -x /opt/mssql-tools18/bin/sqlcmd ]; then
+              SQLCMD_BIN="/opt/mssql-tools18/bin/sqlcmd"
+            fi
+
+            if [ -n "$SQLCMD_BIN" ] && [ -n "${AZURE_SQL_SERVER:-}" ] && [ -n "${AZURE_SQL_DATABASE:-}" ] && [ -n "${AZURE_SQL_USER:-}" ] && [ -n "${AZURE_SQL_PASSWORD:-}" ]; then
+              for script in \
+                Database/Scripts/00_Crear_Esquemas_Azure.sql \
+                Database/Scripts/01_Produccion_Idempotente_Identidad.sql \
+                Database/Scripts/01_Produccion_Idempotente_Vacantes.sql \
+                Database/Scripts/01_Produccion_Idempotente_Postulaciones.sql \
+                Database/Scripts/01_Produccion_Idempotente_Notificaciones.sql \
+                Database/Scripts/02_Objetos_Extra.sql
+              do
+                echo ">>> Aplicando $script ..."
+                "$SQLCMD_BIN" -S "$AZURE_SQL_SERVER" -d "$AZURE_SQL_DATABASE" -U "$AZURE_SQL_USER" -P "$AZURE_SQL_PASSWORD" -N -I -b -i "$script"
+              done
+            else
+              echo "Aviso: sqlcmd o variables AZURE_SQL_* no configuradas; se omite aplicación automática de scripts SQL."
+            fi
+
+            echo ">>> 3. Reconstruyendo y reiniciando servicios con Docker Compose..."
+            docker compose -f docker-compose.azure.yml up -d --build --remove-orphans
+
+            echo ">>> 4. Verificando /health de Gateway y los 4 microservicios..."
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:5000/health >/dev/null 2>&1 \
+                 && curl -fsS http://127.0.0.1:5000/health/identidad >/dev/null 2>&1 \
+                 && curl -fsS http://127.0.0.1:5000/health/vacantes >/dev/null 2>&1 \
+                 && curl -fsS http://127.0.0.1:5000/health/postulaciones >/dev/null 2>&1 \
+                 && curl -fsS http://127.0.0.1:5000/health/notificaciones >/dev/null 2>&1; then
+                echo "OK: Gateway y los 4 microservicios respondieron Healthy."
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "ERROR: Algún servicio no respondió Healthy a tiempo."
+                docker compose -f docker-compose.azure.yml ps -a
+                exit 1
+              fi
+              sleep 3
+            done
+
+            echo ">>> 5. Limpiando imágenes Docker huérfanas..."
+            docker image prune -f
+            echo "Despliegue completado correctamente."
