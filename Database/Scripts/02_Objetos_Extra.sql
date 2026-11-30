@@ -753,38 +753,38 @@ GO
 IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 5
 BEGIN
     IF DATABASE_PRINCIPAL_ID(N'svc_identidad') IS NULL
-        EXEC(N'CREATE USER [svc_identidad] WITH PASSWORD = N''NxT!Svc_Identidad#2026_ChangeMe'', DEFAULT_SCHEMA = [identidad];');
+        EXEC(N'CREATE USER [svc_identidad] WITH PASSWORD = N''NxT#K9mQ!2026$A1'', DEFAULT_SCHEMA = [identidad];');
 
     IF DATABASE_PRINCIPAL_ID(N'svc_vacantes') IS NULL
-        EXEC(N'CREATE USER [svc_vacantes] WITH PASSWORD = N''NxT!Svc_Vacantes#2026_ChangeMe'', DEFAULT_SCHEMA = [vacantes];');
+        EXEC(N'CREATE USER [svc_vacantes] WITH PASSWORD = N''NxT#P4wR!2026$B2'', DEFAULT_SCHEMA = [vacantes];');
 
     IF DATABASE_PRINCIPAL_ID(N'svc_postulaciones') IS NULL
-        EXEC(N'CREATE USER [svc_postulaciones] WITH PASSWORD = N''NxT!Svc_Postulaciones#2026_ChangeMe'', DEFAULT_SCHEMA = [postulaciones];');
+        EXEC(N'CREATE USER [svc_postulaciones] WITH PASSWORD = N''NxT#M7zL!2026$C3'', DEFAULT_SCHEMA = [postulaciones];');
 
     IF DATABASE_PRINCIPAL_ID(N'svc_notificaciones') IS NULL
-        EXEC(N'CREATE USER [svc_notificaciones] WITH PASSWORD = N''NxT!Svc_Notificaciones#2026_ChangeMe'', DEFAULT_SCHEMA = [notificaciones];');
+        EXEC(N'CREATE USER [svc_notificaciones] WITH PASSWORD = N''NxT#B2xH!2026$D4'', DEFAULT_SCHEMA = [notificaciones];');
 
     IF DATABASE_PRINCIPAL_ID(N'dba_migrator') IS NULL
-        EXEC(N'CREATE USER [dba_migrator] WITH PASSWORD = N''NxT!Dba_Migrator#2026_ChangeMe'';');
+        EXEC(N'CREATE USER [dba_migrator] WITH PASSWORD = N''NxT#G8fJ!2026$E5'';');
 END
 ELSE
 BEGIN
     IF IS_SRVROLEMEMBER('securityadmin') = 1 OR IS_SRVROLEMEMBER('sysadmin') = 1
     BEGIN
         IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_identidad')
-            EXEC(N'CREATE LOGIN [svc_identidad] WITH PASSWORD = N''NxT!Svc_Identidad#2026_ChangeMe'', CHECK_POLICY = OFF;');
+            EXEC(N'CREATE LOGIN [svc_identidad] WITH PASSWORD = N''NxT#K9mQ!2026$A1'', CHECK_POLICY = OFF;');
 
         IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_vacantes')
-            EXEC(N'CREATE LOGIN [svc_vacantes] WITH PASSWORD = N''NxT!Svc_Vacantes#2026_ChangeMe'', CHECK_POLICY = OFF;');
+            EXEC(N'CREATE LOGIN [svc_vacantes] WITH PASSWORD = N''NxT#P4wR!2026$B2'', CHECK_POLICY = OFF;');
 
         IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_postulaciones')
-            EXEC(N'CREATE LOGIN [svc_postulaciones] WITH PASSWORD = N''NxT!Svc_Postulaciones#2026_ChangeMe'', CHECK_POLICY = OFF;');
+            EXEC(N'CREATE LOGIN [svc_postulaciones] WITH PASSWORD = N''NxT#M7zL!2026$C3'', CHECK_POLICY = OFF;');
 
         IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'svc_notificaciones')
-            EXEC(N'CREATE LOGIN [svc_notificaciones] WITH PASSWORD = N''NxT!Svc_Notificaciones#2026_ChangeMe'', CHECK_POLICY = OFF;');
+            EXEC(N'CREATE LOGIN [svc_notificaciones] WITH PASSWORD = N''NxT#B2xH!2026$D4'', CHECK_POLICY = OFF;');
 
         IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'dba_migrator')
-            EXEC(N'CREATE LOGIN [dba_migrator] WITH PASSWORD = N''NxT!Dba_Migrator#2026_ChangeMe'', CHECK_POLICY = OFF;');
+            EXEC(N'CREATE LOGIN [dba_migrator] WITH PASSWORD = N''NxT#G8fJ!2026$E5'', CHECK_POLICY = OFF;');
     END;
 
     IF DATABASE_PRINCIPAL_ID(N'svc_identidad') IS NULL
