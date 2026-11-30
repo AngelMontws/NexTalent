@@ -61,6 +61,18 @@ El rol sale del token (claim `role`). La sesión vive en `sessionStorage` (`next
 
 Probado en móvil (360–767 px), tableta (768–1023 px) y escritorio (1024 px o más). En móvil la navegación pasa a una barra inferior con contadores. Detalles en `docs/AJUSTES_RESPONSIVOS.md`.
 
+## Accesibilidad y rendimiento
+
+Auditoría del 29/11/2026 en [`../docs/pruebas/accesibilidad-y-rendimiento.md`](../docs/pruebas/accesibilidad-y-rendimiento.md):
+- **axe (WCAG 2.1 AA):** 0 fallos en 13 pantallas.
+- **Lighthouse móvil:** 91–99 en rendimiento y 100 en accesibilidad.
+
+Para mantenerlo:
+- **Texto secundario:** usa `text-slate-400` o `text-slate-500`. Cambian de tono en modo oscuro gracias a las variables `--gris-400` y `--gris-500` de `estilos.css`.
+- **Dorado en texto chico:** usa `text-[#806000] dark:text-[#D4AF36]`.
+- **Páginas nuevas:** se cargan con `lazy()` en `Aplicacion.tsx`.
+- **Fuente:** Inter está en `public/fuentes/`; no se carga desde Google Fonts.
+
 ## Nombres que deben permanecer en inglés
 
 No se traducen las instrucciones del lenguaje ni las interfaces de bibliotecas, porque dejarían de funcionar:

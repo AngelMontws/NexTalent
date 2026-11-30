@@ -309,6 +309,8 @@ Al pasar a Azure hay que:
 | Persistencia contra SQL Server real | `PersistenciaNotificacionesTests`, `PersistenciaTests` de Postulaciones | Definir `NEXTALENT_PRUEBAS_SQL`; crean y borran su propia base temporal |
 | Recorridos en navegador | Scripts de Playwright con Chrome (uso del equipo) | Por historia: registro, verificación, postulación, tablero, moderación, etc. |
 | Caída controlada (RNF-09) | [`pruebas/rnf09-prueba-caida.md`](pruebas/rnf09-prueba-caida.md) | Pasos y script `pruebas/rnf09.mjs` |
+| Carga de notificaciones | [`pruebas/carga-notificaciones.md`](pruebas/carga-notificaciones.md) | `node docs/pruebas/carga-notificaciones.mjs 1000 25`: 1000/1000 avisos, 58–73 por segundo |
+| Accesibilidad y Lighthouse móvil (RNF-07, RNF-08) | [`pruebas/accesibilidad-y-rendimiento.md`](pruebas/accesibilidad-y-rendimiento.md) | Scripts `pruebas/auditoria-axe.mjs` y `pruebas/auditoria-lighthouse.mjs` |
 | Permisos del gateway | 45 llamadas por rol (29/11/2026) | Ver §3.5 |
 
 Al 29/11/2026 hay 491 pruebas: 472 pasan y 19 se omiten sin `NEXTALENT_PRUEBAS_SQL`. Con SQL Server real pasan todas.
@@ -371,7 +373,9 @@ Al 29/11/2026 hay 491 pruebas: 472 pasan y 19 se omiten sin `NEXTALENT_PRUEBAS_S
 | No funcional | Estado | Nota |
 |---|---|---|
 | RNF-04 Sesión con refresh token | 🟡 | Token de acceso de 8 h; la tabla `refresh_token` existe pero no se usa |
-| RNF-09 Sin pérdida de eventos | ✅ | Outbox, colas durables, inbox y prueba de caída documentada |
+| RNF-07 Accesibilidad WCAG 2.1 AA | ✅ | axe: 0 fallos en 13 pantallas, 360 y 1280 px, modo claro y oscuro; Lighthouse accesibilidad 100 |
+| RNF-08 Lighthouse ≥ 90 en móvil | ✅ | 91–99 en las 4 pantallas de entrada (mediana de 3 corridas); faltan las rondas con usuarios y el SUS (UX) |
+| RNF-09 Sin pérdida de eventos | ✅ | Outbox, colas durables, inbox, prueba de caída y prueba de carga de 1000 eventos |
 
 ---
 

@@ -33,7 +33,7 @@ export default function SeccionCv({ tieneCv, alCambiar, compacta = false }: { ti
     {!compacta && <><h2 className="text-lg font-bold">Currículum (CV)</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-300">PDF de máximo 2 MB. Lo verán los reclutadores de las vacantes a las que te postules.</p></>}
     <input ref={entrada} type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="Subir CV en PDF" onChange={evento => void elegir(evento.target.files?.[0])} />
     <div className={`${compacta ? '' : 'mt-4 '}flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#DDCEA3] p-3 dark:border-[#594623]`}>
-      <span className="flex min-w-0 items-center gap-2 text-sm"><FileText size={18} className="shrink-0 text-[#9A7100]" />{tieneCv ? <strong>Tu CV está cargado</strong> : <span className="text-slate-500">Aún no has subido tu CV</span>}</span>
+      <span className="flex min-w-0 items-center gap-2 text-sm"><FileText size={18} className="shrink-0 text-[#806000] dark:text-[#D4AF36]" />{tieneCv ? <strong>Tu CV está cargado</strong> : <span className="text-slate-500">Aún no has subido tu CV</span>}</span>
       <span className="flex flex-wrap gap-2">
         {tieneCv && <button type="button" className="boton-discreto !min-h-9 !px-2 !text-xs" disabled={ocupado} onClick={() => void ejecutar(() => abrirCv())}><Eye size={14} /> Ver</button>}
         <button type="button" className="boton-secundario !min-h-9 !text-xs" disabled={ocupado} onClick={() => entrada.current?.click()}><UploadCloud size={14} /> {ocupado ? 'Subiendo…' : tieneCv ? 'Reemplazar' : 'Subir PDF'}</button>

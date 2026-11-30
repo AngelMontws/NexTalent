@@ -46,11 +46,11 @@ export default function VerificacionCorreo({ alContinuar }: { alContinuar: () =>
 
   return <main className="flex min-h-screen items-center justify-center bg-[#FFFDF5] px-4 py-10 dark:bg-[#1E1A12]">
     <div className="panel w-full max-w-md p-6 text-center sm:p-8">
-      <img src="/nextalent-logo.png" className="mx-auto h-14 w-14 object-contain" alt="NexTalent" />
+      <img src="/nextalent-logo.webp" width="56" height="44" className="mx-auto h-14 w-14 object-contain" alt="NexTalent" />
       {!textos && !error && <p className="mt-6 text-sm text-slate-500" role="status">Verificando tu correo…</p>}
       {error && <p className="mt-6 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
       {textos && <div role="status">
-        <Icono size={40} className={`mx-auto mt-6 ${exito ? 'text-emerald-600' : 'text-[#9A7100]'}`} />
+        <Icono size={40} className={`mx-auto mt-6 ${exito ? 'text-emerald-600' : 'text-[#806000] dark:text-[#D4AF36]'}`} />
         <h1 className="mt-3 text-xl font-extrabold">{textos.titulo}</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-300">{textos.detalle}</p>
       </div>}
