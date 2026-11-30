@@ -67,7 +67,7 @@ export default function ModeracionVacantes() {
       </div>
       {cargando ? <p className="text-sm text-slate-500">Cargando…</p>
         : lista.length === 0
-          ? <div className="rounded-xl border border-dashed border-[#DDCEA3] p-8 text-center"><ShieldAlert className="mx-auto mb-3 text-[#9A7100]" /><h3 className="font-bold">No hay vacantes ocultas por reportes</h3><p className="mt-2 text-xs leading-6 text-slate-500">Cuando una vacante junte 3 reportes aparecerá aquí.</p></div>
+          ? <div className="rounded-xl border border-dashed border-[#DDCEA3] p-8 text-center"><ShieldAlert className="mx-auto mb-3 text-[#806000] dark:text-[#D4AF36]" /><h3 className="font-bold">No hay vacantes ocultas por reportes</h3><p className="mt-2 text-xs leading-6 text-slate-500">Cuando una vacante junte 3 reportes aparecerá aquí.</p></div>
           : <ul className="space-y-3">{lista.map(v => <li key={v.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0"><p className="break-words font-bold">{v.titulo}</p><p className="text-xs text-slate-500">{v.nombreEmpresa} · {v.ubicacion} · {v.modalidad} · {formatearSalario(v.salarioMin)} – {formatearSalario(v.salarioMax)}</p></div>

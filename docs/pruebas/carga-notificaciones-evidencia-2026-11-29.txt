@@ -1,0 +1,25 @@
+Prueba de carga de Notificaciones · 29/11/2026 · docker compose local (Windows 11, Docker Desktop)
+Comando: node docs/pruebas/carga-notificaciones.mjs 1000 25
+
+--- Corrida 1 ---
+Prueba de carga: 1000 eventos EstatusCambiado, 25 en paralelo, corrida c421
+Cola EstatusCambiadoConsumidor: 1 consumidor(es), 0 mensajes antes de empezar
+Publicados 1000 en 4.0 s (251 msg/s)
+--- Resultado ---
+Eventos: 1000 · con aviso enviado: 1000 · pendientes: 0 · fallidos: 0 · duplicados: 0
+Por canal: Email:Enviada=250, Whatsapp:Enviada=750
+Tiempo total (de publicar el primero al último enviado): 17.2 s · rendimiento: 58 avisos/s
+Latencia evento → aviso enviado (resolución 1 s): p50 7 s · p95 12 s · p99 13 s · máx 13 s
+Pico de mensajes en la cola: 869
+Filas de la prueba borradas (usa --conservar para revisarlas).
+
+--- Corrida 2 ---
+Eventos: 1000 · con aviso enviado: 1000 · pendientes: 0 · fallidos: 0 · duplicados: 0
+Por canal: Email:Enviada=250, Whatsapp:Enviada=750
+Tiempo total (de publicar el primero al último enviado): 13.6 s · rendimiento: 73 avisos/s
+Latencia evento → aviso enviado (resolución 1 s): p50 5 s · p95 9 s · p99 9 s · máx 9 s
+Pico de mensajes en la cola: 765
+Filas de la prueba borradas (usa --conservar para revisarlas).
+
+Log de nextalent-notificaciones durante las dos corridas: 0 entradas warn/fail/crit.
+Después de borrar: 0 filas con postulacion_id 'c4a9b000%'; notificaciones.notificacion volvió a 54 filas.
