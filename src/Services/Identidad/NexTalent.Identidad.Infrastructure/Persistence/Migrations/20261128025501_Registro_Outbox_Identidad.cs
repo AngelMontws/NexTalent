@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace NexTalent.Identidad.Infrastructure.Data.Migrations
+namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class Registro_Outbox_Identidad : Migration

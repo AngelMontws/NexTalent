@@ -9,7 +9,7 @@ using NexTalent.Identidad.Infrastructure.Persistence;
 
 #nullable disable
 
-namespace NexTalent.Identidad.Infrastructure.Data.Migrations
+namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(IdentidadDbContext))]
     [Migration("20261128025501_Registro_Outbox_Identidad")]
