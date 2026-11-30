@@ -1,0 +1,70 @@
+[
+  {
+    "pantalla": "Inicio de sesión",
+    "corridas": [
+      98,
+      99,
+      99
+    ],
+    "rendimiento": 99,
+    "accesibilidad": 100,
+    "buenasPracticas": 100,
+    "seo": 100,
+    "FCP": "1.4 s",
+    "LCP": "2.1 s",
+    "TBT": "30 ms",
+    "CLS": "0",
+    "accesibilidadPendiente": []
+  },
+  {
+    "pantalla": "Candidato: Buscar vacantes",
+    "corridas": [
+      90,
+      91,
+      91
+    ],
+    "rendimiento": 91,
+    "accesibilidad": 100,
+    "buenasPracticas": 100,
+    "seo": 100,
+    "FCP": "1.7 s",
+    "LCP": "3.0 s",
+    "TBT": "120 ms",
+    "CLS": "0.073",
+    "accesibilidadPendiente": []
+  },
+  {
+    "pantalla": "Reclutador: Tablero Kanban",
+    "corridas": [
+      91,
+      92,
+      93
+    ],
+    "rendimiento": 92,
+    "accesibilidad": 100,
+    "buenasPracticas": 100,
+    "seo": 100,
+    "FCP": "1.6 s",
+    "LCP": "3.1 s",
+    "TBT": "70 ms",
+    "CLS": "0.042",
+    "accesibilidadPendiente": []
+  },
+  {
+    "pantalla": "Administrador: Empresas por verificar",
+    "corridas": [
+      98,
+      98,
+      98
+    ],
+    "rendimiento": 98,
+    "accesibilidad": 100,
+    "buenasPracticas": 100,
+    "seo": 100,
+    "FCP": "1.6 s",
+    "LCP": "2.1 s",
+    "TBT": "20 ms",
+    "CLS": "0.033",
+    "accesibilidadPendiente": []
+  }
+]

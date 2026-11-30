@@ -1,0 +1,314 @@
+[
+  {
+    "pantalla": "Inicio de sesión",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Verificar correo (enlace inválido)",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Buscar vacantes",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Detalle de vacante",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mis postulaciones",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (candidato)",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Tablero Kanban",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Publicar vacante",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Notificaciones",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (reclutador)",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Empresas por verificar",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Habilidades propuestas",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Vacantes reportadas",
+    "ancho": 360,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Inicio de sesión",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Verificar correo (enlace inválido)",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Buscar vacantes",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Detalle de vacante",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mis postulaciones",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (candidato)",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Tablero Kanban",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Publicar vacante",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Notificaciones",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (reclutador)",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Empresas por verificar",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Habilidades propuestas",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Vacantes reportadas",
+    "ancho": 360,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Inicio de sesión",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Verificar correo (enlace inválido)",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Buscar vacantes",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Detalle de vacante",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mis postulaciones",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (candidato)",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Tablero Kanban",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Publicar vacante",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Notificaciones",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (reclutador)",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Empresas por verificar",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Habilidades propuestas",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Vacantes reportadas",
+    "ancho": 1280,
+    "modo": "claro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Inicio de sesión",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Verificar correo (enlace inválido)",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Buscar vacantes",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Detalle de vacante",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mis postulaciones",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (candidato)",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Tablero Kanban",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Publicar vacante",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Notificaciones",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Mi cuenta (reclutador)",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Empresas por verificar",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Habilidades propuestas",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  },
+  {
+    "pantalla": "Vacantes reportadas",
+    "ancho": 1280,
+    "modo": "oscuro",
+    "violaciones": []
+  }
+]
