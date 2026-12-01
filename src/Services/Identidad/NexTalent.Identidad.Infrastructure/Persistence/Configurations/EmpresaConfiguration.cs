@@ -19,6 +19,7 @@ public sealed class EmpresaConfiguration : IEntityTypeConfiguration<Empresa>
         b.Property(x => x.Id).HasColumnName("id").HasDefaultValueSql("NEWSEQUENTIALID()");
         b.Property(x => x.Nombre).HasColumnName("nombre").HasColumnType("nvarchar(160)").IsRequired();
         b.Property(x => x.Rfc).HasColumnName("rfc").HasColumnType("varchar(13)").IsRequired();
+        b.Property(x => x.SitioWeb).HasColumnName("sitio_web").HasColumnType("nvarchar(300)");
         b.Property(x => x.Verificada).HasColumnName("verificada").HasDefaultValue(false);
         b.Property(x => x.EstadoVerificacion).HasColumnName("estado_verificacion").HasColumnType("varchar(20)")
             .HasDefaultValue("Pendiente").IsRequired();

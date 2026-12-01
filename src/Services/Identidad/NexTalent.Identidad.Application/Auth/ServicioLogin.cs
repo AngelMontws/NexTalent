@@ -1,5 +1,10 @@
 namespace NexTalent.Identidad.Application.Auth;
 
+public sealed record ResultadoLogin(string? AccessToken, DateTimeOffset? BloqueadoHasta = null)
+{
+    public bool EstaBloqueada => BloqueadoHasta is not null;
+}
+
 public sealed class ServicioLogin(
     IUsuariosAutenticacion usuarios,
     IVerificadorContrasena verificador,
@@ -12,7 +17,11 @@ public sealed class ServicioLogin(
         $"PBKDF2$100000${Convert.ToBase64String(new byte[16])}${Convert.ToBase64String(new byte[32])}";
 
     /// <returns>El JWT, o null si las credenciales no son validas o la cuenta esta bloqueada.</returns>
-    public async Task<string?> LoginAsync(string email, string password, CancellationToken ct)
+    public async Task<string?> LoginAsync(string email, string password, CancellationToken ct) =>
+        (await AutenticarAsync(email, password, ct)).AccessToken;
+
+    /// <summary>Autentica y distingue cuenta bloqueada temporalmente (RN-01, 5 fallos = 15 min).</summary>
+    public async Task<ResultadoLogin> AutenticarAsync(string email, string password, CancellationToken ct)
     {
         var usuario = await usuarios.BuscarPorEmailAsync(email.Trim(), ct);
 
@@ -20,7 +29,7 @@ public sealed class ServicioLogin(
         var coincide = verificador.Verificar(password, usuario?.PasswordHash ?? HashFicticio);
         if (usuario is null)
         {
-            return null;
+            return new ResultadoLogin(null);
         }
 
         var ahora = reloj.GetUtcNow().UtcDateTime;
@@ -30,8 +39,7 @@ public sealed class ServicioLogin(
         {
             if (hasta > ahora)
             {
-                // Bloqueada: mismo mensaje generico, aunque la contrasena sea correcta.
-                return null;
+                return new ResultadoLogin(null, new DateTimeOffset(DateTime.SpecifyKind(hasta, DateTimeKind.Utc)));
             }
 
             // Bloqueo vencido: el contador empieza de cero.
@@ -41,13 +49,15 @@ public sealed class ServicioLogin(
 
         if (!coincide)
         {
-            await bloqueo.RegistrarFalloAsync(usuario.Id, usuario.Email, ahora, ct);
-            return null;
+            var bloqueada = await bloqueo.RegistrarFalloAsync(usuario.Id, usuario.Email, ahora, ct);
+            return bloqueada
+                ? new ResultadoLogin(null, new DateTimeOffset(DateTime.SpecifyKind(ahora.Add(PoliticaBloqueo.Duracion), DateTimeKind.Utc)))
+                : new ResultadoLogin(null);
         }
 
         if (RolesToken.Normalizar(usuario.Rol) is not { } rol)
         {
-            return null;
+            return new ResultadoLogin(null);
         }
 
         if (intentos > 0)
@@ -57,6 +67,6 @@ public sealed class ServicioLogin(
 
         Guid? empresaId = rol == RolesToken.Reclutador ? usuario.EmpresaId : null;
         bool? reclutadorAprobado = rol == RolesToken.Reclutador ? usuario.ReclutadorAprobado : null;
-        return emisor.Emitir(new DatosToken(usuario.Id, usuario.Email, rol, empresaId, reclutadorAprobado));
+        return new ResultadoLogin(emisor.Emitir(new DatosToken(usuario.Id, usuario.Email, rol, empresaId, reclutadorAprobado)));
     }
 }

@@ -65,7 +65,9 @@ public sealed record VacanteDetalleDto(
     string Ubicacion,
     DateTime? PublicadaEn,
     DateTime? ExpiraEn,
-    IReadOnlyList<HabilidadDetalleDto> Habilidades);
+    IReadOnlyList<HabilidadDetalleDto> Habilidades,
+    string? SitioWeb = null,
+    string Estado = "Publicada");
 
 public sealed record VacanteDto(
     Guid Id,
@@ -293,6 +295,56 @@ public sealed class VacantesController(
 
         return Ok(await buscador.ContarFiltrosAsync(filtro!, ct));
     }
+    /// <summary>REC-01 y REC-19: vacantes de la empresa del reclutador (incluye cerradas y caducadas para volver a publicar).</summary>
+    [HttpGet("mias")]
+    [Authorize]
+    public async Task<IActionResult> Mias(CancellationToken ct)
+    {
+        if (!string.Equals(User.FindFirstValue("role"), "Reclutador", StringComparison.OrdinalIgnoreCase)
+            || !Guid.TryParse(User.FindFirstValue("empresa_id"), out var empresaId)
+            || empresaId == Guid.Empty)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        var vacantes = await db.Vacantes.AsNoTracking()
+            .Where(v => v.EmpresaId == empresaId && v.Estado != "Borrador")
+            .OrderByDescending(v => v.PublicadaEn ?? v.CreadaEn)
+            .Select(v => new VacanteDetalleDto(
+                v.Id,
+                v.Titulo,
+                v.Descripcion,
+                v.Actividades,
+                v.Beneficios,
+                v.EmpresaId,
+                v.Empresa.Nombre,
+                v.Empresa.Verificada,
+                v.Empresa.IndiceRespuestaPct,
+                v.SalarioMin,
+                v.SalarioMax,
+                v.TipoSalario,
+                v.Modalidad,
+                v.Jornada,
+                v.Ubicacion,
+                v.PublicadaEn,
+                v.ExpiraEn,
+                v.Habilidades
+                    .OrderByDescending(h => h.EsRequerida)
+                    .ThenBy(h => h.Habilidad.Nombre)
+                    .Select(h => new HabilidadDetalleDto(
+                        h.HabilidadId,
+                        h.Habilidad.Nombre,
+                        h.Habilidad.Categoria,
+                        h.Nivel == 1 ? "Basico" : h.Nivel == 2 ? "Intermedio" : "Avanzado",
+                        h.EsRequerida))
+                    .ToList(),
+                v.Empresa.SitioWeb,
+                v.Estado))
+            .ToListAsync(ct);
+
+        return Ok(vacantes);
+    }
+
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
     public async Task<IActionResult> Detalle(Guid id, CancellationToken ct)
@@ -326,7 +378,9 @@ public sealed class VacantesController(
                         h.Habilidad.Categoria,
                         h.Nivel == 1 ? "Basico" : h.Nivel == 2 ? "Intermedio" : "Avanzado",
                         h.EsRequerida))
-                    .ToList()))
+                    .ToList(),
+                v.Empresa.SitioWeb,
+                v.Estado))
             .FirstOrDefaultAsync(ct);
 
         return vacante is null ? NotFound() : Ok(vacante);

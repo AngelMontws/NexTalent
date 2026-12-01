@@ -266,6 +266,10 @@ namespace NexTalent.Vacantes.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(160)")
                         .HasColumnName("nombre");
 
+                    b.Property<string>("SitioWeb")
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("sitio_web");
+
                     b.Property<bool>("Verificada")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")

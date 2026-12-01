@@ -17,7 +17,7 @@ public sealed class YaPostuladoException()
 
 /// <summary>400: HU-02.04 pide indicar exactamente que falta.</summary>
 public sealed class PerfilIncompletoException(IReadOnlyList<string> faltantes)
-    : AplicacionException("Tu perfil esta incompleto.")
+    : AplicacionException("Completa tu perfil en «Mi cuenta» antes de postularte (mínimo 3 habilidades registradas en tu perfil; no necesitas cumplir todas las de la vacante).")
 {
     public IReadOnlyList<string> Faltantes { get; } = faltantes;
 }

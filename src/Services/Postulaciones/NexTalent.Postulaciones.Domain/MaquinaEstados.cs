@@ -10,7 +10,7 @@ public static class MaquinaEstados
     /// <summary>Causa de un movimiento del reclutador, o null si no esta permitido.</summary>
     public static CausaCambio? CausaDeMovimiento(EstadoPostulacion desde, EstadoPostulacion hacia)
     {
-        if (!Enum.IsDefined(desde) || !Enum.IsDefined(hacia) || desde == hacia)
+        if (!Enum.IsDefined(desde) || !Enum.IsDefined(hacia) || desde == hacia || hacia == EstadoPostulacion.Enviada)
         {
             return null;
         }
@@ -27,11 +27,8 @@ public static class MaquinaEstados
             return CausaCambio.Descarte;
         }
 
-        if (hacia < desde)
-        {
-            return null;
-        }
-
-        return hacia == EstadoPostulacion.Vista ? CausaCambio.PerfilAbierto : CausaCambio.Avance;
+        return desde == EstadoPostulacion.Enviada && hacia == EstadoPostulacion.Vista
+            ? CausaCambio.PerfilAbierto
+            : CausaCambio.Avance;
     }
 }

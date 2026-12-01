@@ -3,7 +3,7 @@
  * Herramientas para fechas, salarios, estados y coincidencia de habilidades.
  * Los nombres propios están en español; React, HTML y Tailwind mantienen su sintaxis oficial.
  */
-import type { Vacante, Habilidad } from './tipos';
+import type { Vacante, Habilidad, EstadoPostulacion } from './tipos';
 
 /** Convierte un número en importe mexicano con separadores. */
 export const formatearSalario = (valor: number) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(valor);
@@ -29,6 +29,17 @@ export const estaDisponible = (vacante: Vacante) => vacante.activa && new Date(v
 export const ETAPAS_POSTULACION = ['Enviada', 'Vista', 'En revisión', 'Entrevista', 'Oferta / Contratado'] as const;
 /** Incluye también resultados finales de contratación o descarte. */
 export const TODOS_LOS_ESTADOS = [...ETAPAS_POSTULACION, 'No seleccionado'] as const;
+
+/** Indica si MaquinaEstados permite mover una postulación de `desde` a `hacia`. */
+export const puedeMoverEtapa = (desde: EstadoPostulacion, hacia: EstadoPostulacion): boolean => {
+  if (desde === hacia || hacia === 'Enviada') return false;
+  if (desde === 'No seleccionado') return hacia === 'Vista' || hacia === 'En revisión' || hacia === 'Entrevista';
+  return true;
+};
+
+/** Etapas válidas para el selector de una tarjeta según su estado actual (incluye el actual como opción seleccionada). */
+export const destinosPermitidos = (desde: EstadoPostulacion): EstadoPostulacion[] =>
+  TODOS_LOS_ESTADOS.filter(hacia => hacia === desde || puedeMoverEtapa(desde, hacia));
 
 /** Compara las habilidades y calcula el porcentaje de coincidencia. */
 export const calcularCoincidencia = (vacante: Vacante, habilidades: Habilidad[]) => {

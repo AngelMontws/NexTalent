@@ -80,40 +80,61 @@ export default function ConfiguracionPerfil({ rol: rol }: { rol: RolUsuario ;}) 
   const [fotografia, setPhoto] = useState(rol === 'candidato' ? perfil.datosFotografia || '' : preferenciasReclutador.datosFotografia || '');
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [error, establecerError] = useState('');
+  const [guardando, establecerGuardando] = useState(false);
   // Cuando llega (o se guarda) el perfil de Identidad, el formulario muestra esos datos.
   useEffect(() => { establecerCandidato(obtenerFormularioCandidato(perfil)); establecerHabilidades(perfil.habilidades); }, [perfil]);
+  useEffect(() => { establecerReclutador(preferenciasReclutador); }, [preferenciasReclutador]);
   // Efecto: sincroniza un cambio de datos con la interfaz o el navegador.
-  useEffect(() => { setPhoto(rol === 'candidato' ? perfil.datosFotografia || '' : preferenciasReclutador.datosFotografia || '') ;}, [rol]);
+  useEffect(() => { setPhoto(rol === 'candidato' ? perfil.datosFotografia || '' : preferenciasReclutador.datosFotografia || '') ;}, [rol, perfil.datosFotografia, preferenciasReclutador.datosFotografia]);
   /** Actualiza el dato elegido del formulario en memoria. */
   const actualizar = (clave: keyof FormularioCandidato, val: string | boolean) => establecerCandidato(elemento => ({ ...elemento, [clave]: val }));
   /** Ejecuta la operación enviarFormulario dentro del frontend. */
-  const enviarFormulario = (evento: FormEvent) => {    
-evento.preventDefault(); establecerError('');
+  const enviarFormulario = async (evento: FormEvent) => {
+    evento.preventDefault(); establecerError('');
     if (rol === 'candidato') {
       if (!candidato.nombrePila.trim() || !candidato.apellidoPaterno.trim()) { establecerError('Completa tu nombre y tu apellido paterno.'); return ;}
-      if (candidato.edad && (+candidato.edad < 18 || +candidato.edad > 100)) { establecerError('La edad debe estar entre 18 y 100 años.'); return ;}
+      if (candidato.edad && (+candidato.edad < 18 || +candidato.edad > 99)) { establecerError('La edad debe estar entre 18 y 99 años.'); return ;}
       if (candidato.curp && !/^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z\d]\d$/i.test(candidato.curp)) { establecerError('Revisa los 18 caracteres de la CURP.'); return ;}
       if (candidato.codigoPostal && !/^\d{5}$/.test(candidato.codigoPostal)) { establecerError('El código postal debe tener 5 dígitos.'); return ;}
       if (!/^\S+@\S+\.\S+$/.test(candidato.correo)) { establecerError('Introduce un correo electrónico válido.'); return ;}
+      let listaHabilidades = habilidades;
+      if (habilidadNueva.trim()) {
+        const coincidente = catalogoHabilidades.find(c => c.toLowerCase() === habilidadNueva.trim().toLowerCase());
+        if (coincidente && !habilidades.some(h => h.nombre === coincidente) && habilidades.length < MAXIMO_HABILIDADES) {
+          listaHabilidades = [...habilidades, { nombre: coincidente, nivel: nivelNuevo }];
+          establecerHabilidades(listaHabilidades);
+          establecerHabilidadNueva('');
+        }
+      }
       const { celular: _celular, ...datos } = candidato;
-      guardarPerfil({ ...datos, habilidades, nombre: [candidato.nombrePila, candidato.apellidoPaterno, candidato.apellidoMaterno].join(' ').replace(/\s+/g, ' ').trim(), ubicacion: [candidato.municipio, candidato.entidadFederativa].filter(Boolean).join(', ') || perfil.ubicacion, datosFotografia: fotografia });
+      establecerGuardando(true);
+      try {
+        await guardarPerfil({ ...datos, habilidades: listaHabilidades, nombre: [candidato.nombrePila, candidato.apellidoPaterno, candidato.apellidoMaterno].join(' ').replace(/\s+/g, ' ').trim(), ubicacion: [candidato.municipio, candidato.entidadFederativa].filter(Boolean).join(', ') || perfil.ubicacion, datosFotografia: fotografia });
+      } finally {
+        establecerGuardando(false);
+      }
     } else {
       if (!reclutador.nombreContacto.trim() || !reclutador.empresa.trim()) { establecerError('Escribe tu nombre y empresa.'); return ;}
-      if (reclutador.aceptaWhatsapp && !/^\d{10}$/.test(reclutador.celular.replace(/\s/g, ''))) { establecerError('Para activar WhatsApp proporciona un celular de 10 dígitos.'); return ;}
+      if (reclutador.celular.replace(/\s/g, '') && !/^\d{10}$/.test(reclutador.celular.replace(/\s/g, ''))) { establecerError('El teléfono celular debe tener 10 dígitos.'); return ;}
       if (!/^\S+@\S+\.\S+$/.test(reclutador.correo)) { establecerError('Escribe un correo válido.'); return ;}
-      if (reclutador.sitioWeb?.trim() && !validarEnlaceEmpresa(reclutador.sitioWeb)) {
+      if (reclutador.sitioWeb?.trim() && (!/^https:\/\//i.test(reclutador.sitioWeb.trim()) || !validarEnlaceEmpresa(reclutador.sitioWeb))) {
         establecerError('Escribe la página web completa de la empresa, empezando por https://'); return;
       }
-      actualizarPreferenciasReclutador({ ...reclutador, celular: reclutador.celular.replace(/\s/g, ''), datosFotografia: fotografia });
+      establecerGuardando(true);
+      try {
+        await actualizarPreferenciasReclutador({ ...reclutador, sitioWeb: reclutador.sitioWeb?.trim() || '', celular: reclutador.celular.replace(/\s/g, ''), datosFotografia: fotografia });
+      } finally {
+        establecerGuardando(false);
+      }
     }
   };
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   return <div className="mx-auto max-w-[940px] min-w-0 space-y-6">
     <div><p className="text-xs font-extrabold uppercase tracking-[.2em] text-[#806000] dark:text-[#D4AF36]">Configuración</p><h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">Personalización de cuenta</h1><p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-300">Actualiza tu foto, datos y preferencias. Tus datos se guardan en tu cuenta; la foto, solo en este navegador.</p></div>
-    <form onSubmit={enviarFormulario} className="space-y-5">
+    <form onSubmit={evento => void enviarFormulario(evento)} noValidate className="space-y-5">
       <section className="panel min-w-0 p-5 sm:p-7"><h2 className="mb-5 text-lg font-bold">Foto de perfil</h2><EditorFotografia nombre={rol === 'candidato' ? candidato.nombrePila : reclutador.nombreContacto} fotografia={fotografia} alCambiarFotografia={setPhoto} /></section>
       {rol === 'candidato' ? <section className="panel min-w-0 p-5 sm:p-7"><div className="mb-6"><h2 className="text-lg font-bold">Información personal</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Completa o actualiza tus datos personales.</p></div><div className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">{CAMPOS_CANDIDATO.map(elemento => <label key={elemento.clave} className={`block min-w-0 ${elemento.anchoCompleto ? 'sm:col-span-2' : ''}`}><span className="etiqueta-campo">{elemento.etiqueta}</span><input className="campo" type={elemento.tipo || 'text'} value={String(candidato[elemento.clave] ?? '')} onChange={evento => actualizar(elemento.clave, elemento.clave === 'curp' ? evento.target.value.toUpperCase() : evento.target.value)} placeholder={elemento.ejemplo || elemento.etiqueta} maxLength={elemento.clave === 'curp' ? 18 : elemento.clave === 'codigoPostal' ? 5 : undefined} readOnly={elemento.clave === 'correo'} title={elemento.clave === 'correo' ? 'Es el correo de tu cuenta; no se puede cambiar aquí.' : undefined} /></label>)}</div></section>
-        : <section className="panel min-w-0 p-5 sm:p-7"><h2 className="mb-5 text-lg font-bold">Información del reclutador</h2><div className="grid min-w-0 gap-5 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="etiqueta-campo">Tu nombre</span><input className="campo" required value={reclutador.nombreContacto} onChange={evento => establecerReclutador(elemento => ({ ...elemento, nombreContacto: evento.target.value }))} /></label><label className="block sm:col-span-2"><span className="etiqueta-campo">Empresa</span><input className="campo" required value={reclutador.empresa} onChange={evento => establecerReclutador(elemento => ({ ...elemento, empresa: evento.target.value }))} /></label><label className="block sm:col-span-2"><span className="etiqueta-campo">Página web de la empresa (opcional)</span><input type="url" className="campo" placeholder="https://www.miempresa.com" value={reclutador.sitioWeb || ''} onChange={evento => establecerReclutador(anterior => ({ ...anterior, sitioWeb: evento.target.value }))} /><span className="mt-1 block text-xs text-slate-500">El candidato podrá abrir este enlace al hacer clic en el nombre de la empresa.</span></label><label><span className="etiqueta-campo">Correo de contacto</span><input type="email" className="campo" required value={reclutador.correo} onChange={evento => establecerReclutador(elemento => ({ ...elemento, correo: evento.target.value }))} /></label><label><span className="etiqueta-campo">Teléfono celular</span><input type="tel" inputMode="numeric" maxLength={10} className="campo" placeholder="10 dígitos" value={reclutador.celular} onChange={evento => establecerReclutador(elemento => ({ ...elemento, celular: evento.target.value }))} /></label></div></section>}
+        : <section className="panel min-w-0 p-5 sm:p-7"><h2 className="mb-5 text-lg font-bold">Información del reclutador</h2><div className="grid min-w-0 gap-5 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="etiqueta-campo">Tu nombre</span><input className="campo" required value={reclutador.nombreContacto} onChange={evento => establecerReclutador(elemento => ({ ...elemento, nombreContacto: evento.target.value }))} /></label><label className="block sm:col-span-2"><span className="etiqueta-campo">Empresa</span><input className="campo" required value={reclutador.empresa} onChange={evento => establecerReclutador(elemento => ({ ...elemento, empresa: evento.target.value }))} /></label><label className="block sm:col-span-2"><span className="etiqueta-campo">Página web de la empresa (opcional)</span><input type="url" className="campo" placeholder="https://www.miempresa.com" value={reclutador.sitioWeb || ''} onChange={evento => establecerReclutador(anterior => ({ ...anterior, sitioWeb: evento.target.value }))} /><span className="mt-1 block text-xs text-slate-500">El candidato podrá abrir este enlace al hacer clic en el nombre de la empresa.</span></label><label><span className="etiqueta-campo">Correo de contacto</span><input type="email" className="campo" readOnly title="Es el correo de tu cuenta; no se puede cambiar aquí." value={reclutador.correo} /></label><label><span className="etiqueta-campo">Teléfono celular</span><input type="tel" inputMode="numeric" maxLength={10} className="campo" placeholder="10 dígitos" value={reclutador.celular} onChange={evento => establecerReclutador(elemento => ({ ...elemento, celular: evento.target.value }))} /></label></div></section>}
       {rol === 'candidato' && <section className="panel min-w-0 p-5 sm:p-7"><h2 className="text-lg font-bold">Habilidades</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-300">Elige del catálogo y su nivel (máximo {MAXIMO_HABILIDADES}). Si no encuentras una, escríbela y propónla. Con ellas se calcula tu % de coincidencia con cada vacante.</p>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px_auto]"><input className="campo" list="catalogo-habilidades" aria-label="Habilidad" placeholder="Escribe al menos 2 letras" value={habilidadNueva} onChange={evento => establecerHabilidadNueva(evento.target.value)} onKeyDown={evento => { if (evento.key === 'Enter') { evento.preventDefault(); agregarHabilidad(); } }} /><datalist id="catalogo-habilidades">{(habilidadNueva.trim().length >= 2 ? disponibles.filter(n => n.toLowerCase().includes(habilidadNueva.trim().toLowerCase())) : []).map(n => <option key={n} value={n} />)}</datalist><select aria-label="Nivel" className="campo" value={nivelNuevo} onChange={evento => establecerNivelNuevo(evento.target.value as NivelHabilidad)}>{NIVELES.map(n => <option key={n}>{n}</option>)}</select><button type="button" className="boton-secundario" onClick={agregarHabilidad} disabled={!habilidadNueva.trim()}><Plus size={16} /> Añadir</button></div>
         {errorHabilidad && <p role="alert" className="mt-2 text-xs text-red-600">{errorHabilidad}</p>}
@@ -126,10 +147,10 @@ evento.preventDefault(); establecerError('');
       <VinculacionWhatsapp rol={rol} celularInicial={rol === 'candidato' ? candidato.celular : reclutador.celular}
         alVincular={celular => rol === 'candidato'
           ? actualizarPerfil({ aceptaWhatsapp: true })
-          : actualizarPreferenciasReclutador({ aceptaWhatsapp: true, celular })} />
+          : void actualizarPreferenciasReclutador({ aceptaWhatsapp: true, celular })} />
       {rol === 'reclutador' && <ReclutadoresEmpresa />}
       <CorreosSimulados />
-      <div className="flex flex-wrap items-start justify-between gap-4"><div className="flex max-w-lg items-start gap-2 text-xs leading-5 text-slate-500 dark:text-slate-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> La CURP y tu domicilio solo los ves tú: los reclutadores no tienen acceso. La foto se guarda solo en este navegador.</div><div>{error && <p role="alert" className="mb-2 max-w-xs text-xs text-red-600">{error}</p>}<button type="submit" className="boton-principal w-full sm:w-auto"><Save size={17} /> Guardar cambios</button></div></div>
+      <div className="flex flex-wrap items-start justify-between gap-4"><div className="flex max-w-lg items-start gap-2 text-xs leading-5 text-slate-500 dark:text-slate-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> La CURP y tu domicilio solo los ves tú: los reclutadores no tienen acceso. La foto se guarda solo en este navegador.</div><div>{error && <p role="alert" className="mb-2 max-w-xs text-xs text-red-600">{error}</p>}<button type="submit" disabled={guardando} className="boton-principal w-full sm:w-auto"><Save size={17} /> {guardando ? 'Guardando…' : 'Guardar cambios'}</button></div></div>
     </form>
   </div>;
 }

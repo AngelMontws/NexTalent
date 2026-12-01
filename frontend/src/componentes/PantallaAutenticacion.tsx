@@ -86,7 +86,7 @@ export default function PantallaAutenticacion({ alAcceder: alAcceder, oscuro: os
   /** Comprueba los campos y el CAPTCHA, y pide el token a Identidad. El rol viene en el token. */
   const enviarIngreso = async (evento: FormEvent) => {
     evento.preventDefault(); establecerError('');
-    if (!/^\S+@\S+\.\S+$/.test(correo) || contrasena.length < 8) { establecerError('Escribe un correo válido y una contraseña de al menos 8 caracteres.'); return; }
+    if (!/^\S+@\S+\.\S+$/.test(correo) || !contrasena) { establecerError('Escribe tu correo electrónico y tu contraseña.'); return; }
     if (respuestaCaptcha.trim() !== captcha.respuesta) { establecerError('CAPTCHA incorrecto. Inténtalo otra vez.'); renovarCaptcha(); return; }
     establecerEnviando(true);
     try { alAcceder(await iniciarSesion(correo.trim(), contrasena)); }
@@ -117,7 +117,7 @@ export default function PantallaAutenticacion({ alAcceder: alAcceder, oscuro: os
     if (tipoCuenta === 'empresa') { await enviarRegistroEmpresa(); return; }
     const obligatorios = ['nombre', 'paterno', 'edad', 'ocupacion', 'curp', 'calle', 'numero', 'colonia', 'municipio', 'estado', 'codigoPostal', 'correo', 'contrasena', 'confirmacion'] as const;
     if (obligatorios.some(clave => !String(campos[clave]).trim())) { establecerError('Completa todos los campos marcados con *.'); return ;}
-    if (Number(campos.edad) < 18 || Number(campos.edad) > 100) { establecerError('La edad debe estar entre 18 y 100 años.'); return ;}
+    if (Number(campos.edad) < 18 || Number(campos.edad) > 99) { establecerError('La edad debe estar entre 18 y 99 años.'); return ;}
     if (!EXPRESION_CURP.test(campos.curp.trim())) { establecerError('Escribe una CURP de 18 caracteres con formato válido.'); return ;}
     if (!/^\d{5}$/.test(campos.codigoPostal)) { establecerError('El código postal debe tener 5 dígitos.'); return ;}
     if (!/^\S+@\S+\.\S+$/.test(campos.correo)) { establecerError('Escribe un correo válido.'); return ;}
@@ -153,7 +153,7 @@ export default function PantallaAutenticacion({ alAcceder: alAcceder, oscuro: os
         {aviso && <div role="status" className="mb-5 rounded-xl bg-[#F6F0B3] p-3 text-sm text-[#44340D]">{aviso}</div>}
         {pantalla === 'ingreso' && <form onSubmit={enviarIngreso} className="space-y-4">
           <label className="block"><span className="etiqueta-campo">Correo electrónico</span><div className="relative"><Mail className="absolute left-3 top-3.5 text-slate-400" size={17} /><input className="campo !pl-10" type="email" value={correo} onChange={evento => establecerCorreo(evento.target.value)} placeholder="tucorreo@ejemplo.com" required /></div></label>
-          <label className="block"><span className="etiqueta-campo">Contraseña</span><div className="relative"><LockKeyhole className="absolute left-3 top-3.5 text-slate-400" size={17} /><input className="campo !pl-10 !pr-11" type={mostrarContrasena ? 'text' : 'password'} value={contrasena} onChange={evento => establecerContrasena(evento.target.value)} minLength={8} required placeholder="Tu contraseña" /><button type="button" aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="absolute right-2 top-1.5 grid h-9 w-9 place-items-center" onClick={() => establecerMostrarContrasena(valor => !valor)}>{mostrarContrasena ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>
+          <label className="block"><span className="etiqueta-campo">Contraseña</span><div className="relative"><LockKeyhole className="absolute left-3 top-3.5 text-slate-400" size={17} /><input className="campo !pl-10 !pr-11" type={mostrarContrasena ? 'text' : 'password'} value={contrasena} onChange={evento => establecerContrasena(evento.target.value)} required placeholder="Tu contraseña" /><button type="button" aria-label={mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="absolute right-2 top-1.5 grid h-9 w-9 place-items-center" onClick={() => establecerMostrarContrasena(valor => !valor)}>{mostrarContrasena ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>
           <div className="flex justify-end"><button type="button" className="text-sm font-semibold text-[#956B00] underline dark:text-[#F6F0B3]" onClick={() => cambiarPantalla('recuperacion')}>¿Olvidaste tu contraseña?</button></div>
           {mostrarCaptcha()}
           <button className="boton-principal w-full" type="submit" disabled={enviando}><ShieldCheck size={17} /> {enviando ? 'Entrando…' : 'Iniciar sesión'}</button>

@@ -5,7 +5,14 @@
 }
 
 {$APP_DOMAIN::80} {
-	encode gzip zstd
+	@comprimible not path /hubs/*
+	encode @comprimible gzip zstd
+
+	@tiempo_real path /hubs/*
+	reverse_proxy @tiempo_real frontend:8080 {
+		flush_interval -1
+		header_up X-Real-IP {remote_host}
+	}
 
 	reverse_proxy frontend:8080 {
 		header_up X-Real-IP {remote_host}

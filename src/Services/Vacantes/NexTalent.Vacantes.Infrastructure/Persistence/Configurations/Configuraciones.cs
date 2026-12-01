@@ -14,6 +14,7 @@ public sealed class EmpresaResumenConfiguration : IEntityTypeConfiguration<Empre
         b.HasKey(x => x.EmpresaId);
         b.Property(x => x.EmpresaId).HasColumnName("empresa_id").ValueGeneratedNever();
         b.Property(x => x.Nombre).HasColumnName("nombre").HasColumnType("nvarchar(160)").IsRequired();
+        b.Property(x => x.SitioWeb).HasColumnName("sitio_web").HasColumnType("nvarchar(300)");
         b.Property(x => x.Verificada).HasColumnName("verificada").HasDefaultValue(false);
         b.Property(x => x.IndiceRespuestaPct).HasColumnName("indice_respuesta_pct").HasColumnType("decimal(5,2)")
             .HasDefaultValue(0m);

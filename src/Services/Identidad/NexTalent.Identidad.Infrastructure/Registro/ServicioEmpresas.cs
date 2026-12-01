@@ -16,9 +16,16 @@ public sealed record EmpresaRegistrada(Guid EmpresaId, Guid UsuarioId, string No
 public sealed record ResultadoRegistroEmpresa(
     EstadoRegistro Estado, EmpresaRegistrada? Empresa = null, Dictionary<string, string[]>? Errores = null);
 
-/// <summary>Lo que ve el reclutador de su empresa (para saber si puede publicar).</summary>
+/// <summary>Lo que ve el reclutador de su empresa (para saber si puede publicar y editar su cuenta).</summary>
 public sealed record MiEmpresa(
-    Guid EmpresaId, string Nombre, string Rfc, string Estado, bool Verificada, bool ReclutadorAprobado, string? Motivo);
+    Guid EmpresaId, string Nombre, string Rfc, string Estado, bool Verificada, bool ReclutadorAprobado, string? Motivo,
+    string? NombreContacto = null, string? SitioWeb = null);
+
+public sealed record SolicitudActualizarMiEmpresa(
+    string? NombreContacto, string? NombreEmpresa, string? SitioWeb);
+
+public sealed record ResultadoActualizarMiEmpresa(
+    MiEmpresa? Empresa, Dictionary<string, string[]>? Errores = null, bool NoEncontrado = false);
 
 /// <summary>Fila de la cola del administrador (HU-08.01 c1: de la más antigua a la más reciente).</summary>
 public sealed record EmpresaEnCola(
@@ -108,7 +115,70 @@ public sealed class ServicioEmpresas(
                 .OrderByDescending(b => b.Fecha).Select(b => b.Motivo).FirstOrDefaultAsync(ct)
             : null;
         return new MiEmpresa(r.EmpresaId, r.Empresa.Nombre, r.Empresa.Rfc, r.Empresa.EstadoVerificacion,
-            r.Empresa.Verificada, r.AprobadoEmpresa, motivo);
+            r.Empresa.Verificada, r.AprobadoEmpresa, motivo, r.NombreContacto, r.Empresa.SitioWeb);
+    }
+
+    public async Task<ResultadoActualizarMiEmpresa> ActualizarMiEmpresaAsync(
+        Guid usuarioId, SolicitudActualizarMiEmpresa s, CancellationToken ct)
+    {
+        var r = await db.Reclutadores.Include(x => x.Empresa)
+            .FirstOrDefaultAsync(x => x.UsuarioId == usuarioId, ct);
+        if (r is null)
+        {
+            return new(null, NoEncontrado: true);
+        }
+
+        var errores = new Dictionary<string, string[]>();
+        var nombreContacto = (s.NombreContacto ?? "").Trim();
+        var nombreEmpresa = (s.NombreEmpresa ?? "").Trim();
+        var sitioWeb = string.IsNullOrWhiteSpace(s.SitioWeb) ? null : s.SitioWeb.Trim();
+
+        if (nombreContacto.Length is < 2 or > ReglasEmpresa.NombreContactoMaximo)
+        {
+            errores["nombreContacto"] = [$"El nombre de contacto es obligatorio (máximo {ReglasEmpresa.NombreContactoMaximo} caracteres)."];
+        }
+
+        if (nombreEmpresa.Length is < 2 or > ReglasEmpresa.NombreMaximo)
+        {
+            errores["nombreEmpresa"] = [$"El nombre de la empresa es obligatorio (máximo {ReglasEmpresa.NombreMaximo} caracteres)."];
+        }
+
+        if (ReglasEmpresa.ValidarSitioWeb(sitioWeb) is { } errorSitio)
+        {
+            errores["sitioWeb"] = [errorSitio];
+        }
+
+        if (errores.Count > 0)
+        {
+            return new(null, Errores: errores);
+        }
+
+        r.NombreContacto = nombreContacto;
+
+        var cambioEmpresa = false;
+        if (r.AprobadoEmpresa)
+        {
+            cambioEmpresa = !string.Equals(r.Empresa.Nombre, nombreEmpresa, StringComparison.Ordinal)
+                || !string.Equals(r.Empresa.SitioWeb, sitioWeb, StringComparison.Ordinal);
+            r.Empresa.Nombre = nombreEmpresa;
+            r.Empresa.SitioWeb = sitioWeb;
+        }
+
+        if (cambioEmpresa && bus is not null)
+        {
+            await bus.Publish(new EmpresaActualizada(
+                Guid.CreateVersion7(), reloj.GetUtcNow(), r.EmpresaId, r.Empresa.Nombre, r.Empresa.SitioWeb, r.Empresa.Verificada), ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        var motivo = r.Empresa.EstadoVerificacion == ReglasEmpresa.Rechazada
+            ? await db.BitacoraModeracionEmpresas.AsNoTracking().Where(b => b.EmpresaId == r.EmpresaId)
+                .OrderByDescending(b => b.Fecha).Select(b => b.Motivo).FirstOrDefaultAsync(ct)
+            : null;
+        return new(new MiEmpresa(
+            r.EmpresaId, r.Empresa.Nombre, r.Empresa.Rfc, r.Empresa.EstadoVerificacion,
+            r.Empresa.Verificada, r.AprobadoEmpresa, motivo, r.NombreContacto, r.Empresa.SitioWeb));
     }
 
     public async Task<IReadOnlyList<EmpresaEnCola>> ListarAsync(string? estado, CancellationToken ct)

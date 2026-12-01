@@ -57,6 +57,32 @@ public sealed class EmpresasController(IServiceProvider servicios) : ControllerB
         return await servicio.MiEmpresaAsync(id, ct) is { } empresa ? Ok(empresa) : NotFound();
     }
 
+    /// <summary>REC-20: el reclutador actualiza su nombre de contacto, nombre comercial y sitio web https:// de su empresa.</summary>
+    [HttpPut("mia")]
+    [Authorize]
+    public async Task<IActionResult> ActualizarMia(SolicitudActualizarMiEmpresa solicitud, CancellationToken ct)
+    {
+        if (!TieneRol("Reclutador") || UsuarioId() is not { } id)
+        {
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "No tienes permiso para esta accion.");
+        }
+
+        if (servicios.GetService<ServicioEmpresas>() is not { } servicio)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Base de datos no configurada.");
+        }
+
+        var r = await servicio.ActualizarMiEmpresaAsync(id, solicitud, ct);
+        if (r.NoEncontrado)
+        {
+            return NotFound();
+        }
+
+        return r.Empresa is { } empresa
+            ? Ok(empresa)
+            : ValidationProblem(new ValidationProblemDetails(r.Errores ?? []));
+    }
+
     /// <summary>HU-01.02 c2: un reclutador aprobado lista a los reclutadores de su empresa.</summary>
     [HttpGet("mia/reclutadores")]
     [Authorize]

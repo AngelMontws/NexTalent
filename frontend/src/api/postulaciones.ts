@@ -30,7 +30,11 @@ interface CandidatoDeVacante {
   postulacionId: string; folio: string; candidatoId: string; estado: EstadoServidor; coincidenciaPct: number;
   habilidadesCumplidas: string[]; habilidadesFaltantes: string[]; creadaEn: string; etapaActualizadaEn: string;
   historial?: { anterior: EstadoServidor | null; nuevo: EstadoServidor; fecha: string }[];
+  habilidadesVacanteCumplidas?: string[];
+  habilidadesDeclaradas?: { habilidadId: string; nivel: string }[];
 }
+
+const NIVEL_TEXTO: Record<string, string> = { Basico: 'Básico', Intermedio: 'Intermedio', Avanzado: 'Avanzado' };
 
 
 /** Postulación propia con su historial. */
@@ -49,12 +53,14 @@ function desdeDetalle({ resumen, historial }: Detalle, idCandidato: string, nomb
 
 /** Candidato de una vacante, visto por el reclutador. */
 function desdeCandidato(c: CandidatoDeVacante, idVacante: string): Postulacion {
+  const cumplidas = c.habilidadesVacanteCumplidas ?? c.habilidadesCumplidas;
   return {
     identificador: c.postulacionId, folio: c.folio, idVacante, idCandidato: c.candidatoId,
     // TEMPORAL: el nombre y la ubicación vendrán del perfil público de Identidad.
     nombreCandidato: `Candidato ${c.folio}`, ubicacionCandidato: '',
-    habilidadesCandidato: c.habilidadesCumplidas.map(nombreDeHabilidad),
+    habilidadesCandidato: cumplidas.map(nombreDeHabilidad),
     habilidadesFaltantes: c.habilidadesFaltantes.map(nombreDeHabilidad),
+    habilidadesDeclaradas: c.habilidadesDeclaradas?.map(h => `${nombreDeHabilidad(h.habilidadId)} · ${NIVEL_TEXTO[h.nivel] ?? h.nivel}`),
     estado: A_PANTALLA[c.estado], fechaCreacion: c.creadaEn, fechaActualizacion: c.etapaActualizadaEn,
     // Todas las etapas en orden; si el servidor aún no lo manda, al menos la actual.
     historial: c.historial?.length ? c.historial.map(paso => ({ estado: A_PANTALLA[paso.nuevo], fecha: paso.fecha })) : [{ estado: A_PANTALLA[c.estado], fecha: c.etapaActualizadaEn }],

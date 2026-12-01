@@ -138,9 +138,9 @@ public static class ValidadorPerfil
         byte? edad = null;
         if (r.Edad is { } e)
         {
-            if (e is < 16 or > 99)
+            if (e is < 18 or > 99)
             {
-                Error("edad", "Debe estar entre 16 y 99.");
+                Error("edad", "La edad debe estar entre 18 y 99 años.");
             }
             else
             {

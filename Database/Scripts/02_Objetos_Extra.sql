@@ -839,3 +839,13 @@ ALTER ROLE [db_ddladmin] ADD MEMBER [dba_migrator];
 ALTER ROLE [db_datareader] ADD MEMBER [dba_migrator];
 ALTER ROLE [db_datawriter] ADD MEMBER [dba_migrator];
 GO
+
+-- Alineación idempotente de réplica de candidato4 (cuenta con correo verificado candidato4@nextalent.mx).
+IF OBJECT_ID(N'[postulaciones].[candidato_replica]', N'U') IS NOT NULL
+BEGIN
+    UPDATE [postulaciones].[candidato_replica]
+    SET [tiene_contacto] = 1
+    WHERE [candidato_id] = '33333333-3333-3333-3333-333333333304'
+      AND [tiene_contacto] = 0;
+END;
+GO

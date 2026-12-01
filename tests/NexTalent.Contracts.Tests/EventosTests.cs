@@ -9,6 +9,7 @@ public class EventosTests
     public static TheoryData<object> Eventos() => new()
     {
         new EmpresaVerificada(Id(), Fecha, Id(), "Empresa", true, 1),
+        new EmpresaActualizada(Id(), Fecha, Id(), "Empresa", "https://www.empresa1.mx", true),
         new PerfilHabilidadesActualizado(Id(), Fecha, Id(), [new(Id(), Niveles.Basico)], true, false, 2),
         new VacantePublicada(Id(), Fecha, Id(), Id(), "Empresa", "Puesto", null, 10000.50m, 12000m,
             TiposSalario.Bruto, Fecha, Fecha.AddDays(30), [new(Id(), Niveles.Avanzado, true)], 3),

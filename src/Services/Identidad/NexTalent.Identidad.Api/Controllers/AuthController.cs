@@ -31,9 +31,23 @@ public sealed class AuthController(IServiceProvider servicios, ILogger<AuthContr
 
         try
         {
-            return await servicio.LoginAsync(solicitud.Email, solicitud.Password, ct) is { } token
-                ? Ok(new RespuestaLogin(token))
-                : Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Correo o contraseña incorrectos");
+            var resultado = await servicio.AutenticarAsync(solicitud.Email, solicitud.Password, ct);
+            if (resultado.AccessToken is { } token)
+            {
+                return Ok(new RespuestaLogin(token));
+            }
+
+            if (resultado.BloqueadoHasta is { } bloqueadoHasta)
+            {
+                var reloj = servicios.GetService<TimeProvider>() ?? TimeProvider.System;
+                var restantes = Math.Max(1, (int)Math.Ceiling((bloqueadoHasta - reloj.GetUtcNow()).TotalMinutes));
+                var sufijo = restantes == 1 ? "1 minuto" : $"{restantes} minutos";
+                return Problem(
+                    statusCode: StatusCodes.Status423Locked,
+                    title: $"Demasiados intentos fallidos. Tu cuenta está bloqueada temporalmente por seguridad ({sufijo} restantes).");
+            }
+
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Correo o contraseña incorrectos");
         }
         catch (JwtNoConfiguradoException ex)
         {

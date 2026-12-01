@@ -61,4 +61,16 @@ public class ReglasEmpresaTests
         Assert.Equal(
             ResultadoAprobacionReclutador.EmpresaNoAprobada,
             ReglasEmpresa.EvaluarAprobacionReclutador(verificada, estado, false));
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData("https://www.empresa1.mx", true)]
+    [InlineData("https://nextalent.mx/empleos", true)]
+    [InlineData("www.empresa1.mx", false)]
+    [InlineData("http://www.empresa1.mx", false)]
+    [InlineData("https://localhost", false)]
+    public void ValidarSitioWeb_ExigeHttpsConDominio(string? url, bool valido) =>
+        Assert.Equal(valido, ReglasEmpresa.ValidarSitioWeb(url) is null);
 }

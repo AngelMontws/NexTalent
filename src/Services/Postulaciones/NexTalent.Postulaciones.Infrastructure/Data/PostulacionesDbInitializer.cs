@@ -53,11 +53,11 @@ public static class PostulacionesDbInitializer
             HabilidadVacante(Vacante2, 3, NivelHabilidad.Basico, true),
             HabilidadVacante(Vacante3, 1, NivelHabilidad.Avanzado, true));
 
-        // Candidatos 1 a 3 completos con distinta coincidencia; el 4 sin contacto y con 1 habilidad.
+        // Candidatos 1 a 3 completos con distinta coincidencia; el 4 tiene correo de contacto y 1 habilidad (< 3 mínimas).
         Candidato(db, 0, true, [NivelHabilidad.Avanzado, NivelHabilidad.Intermedio, NivelHabilidad.Basico, NivelHabilidad.Basico]);
         Candidato(db, 1, true, [NivelHabilidad.Basico, NivelHabilidad.Avanzado, NivelHabilidad.Avanzado, null]);
         Candidato(db, 2, true, [null, NivelHabilidad.Basico, NivelHabilidad.Intermedio, NivelHabilidad.Intermedio]);
-        Candidato(db, 3, false, [NivelHabilidad.Basico, null, null, null]);
+        Candidato(db, 3, true, [NivelHabilidad.Basico, null, null, null]);
 
         await db.SaveChangesAsync(ct);
     }

@@ -17,18 +17,22 @@ const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 
 /** Días que faltan para que caduque (0 = vence hoy). */
 const diasRestantes = (v: Vacante) => v.fechaVencimiento ? Math.max(0, Math.ceil((new Date(v.fechaVencimiento).getTime() - Date.now()) / DIA)) : null;
 
-export default function VigenciaVacantes({ vacantes, total, puedeGestionar }: { vacantes: Vacante[]; total: number; puedeGestionar: boolean }) {
+export default function VigenciaVacantes({ vacantes, cerradas = [], total, puedeGestionar }: { vacantes: Vacante[]; cerradas?: Vacante[]; total: number; puedeGestionar: boolean }) {
   const { recargarCatalogo, notificar } = usarAplicacion();
   const [ocupada, establecerOcupada] = useState<string | null>(null);
   const [porCerrar, establecerPorCerrar] = useState<Vacante | null>(null);
 
-  const ejecutar = async (vacante: Vacante, accion: 'renovar' | 'cerrar') => {
+  const ejecutar = async (vacante: Vacante, accion: 'renovar' | 'republicar' | 'cerrar') => {
     establecerOcupada(vacante.identificador);
     try {
-      if (accion === 'renovar') await apiVacantes.renovarVacante(vacante.identificador);
-      else await apiVacantes.cerrarVacante(vacante.identificador);
+      if (accion === 'cerrar') await apiVacantes.cerrarVacante(vacante.identificador);
+      else await apiVacantes.renovarVacante(vacante.identificador);
       await recargarCatalogo();
-      notificar(accion === 'renovar' ? `«${vacante.titulo}» se renovó 30 días más` : `«${vacante.titulo}» se cerró. Las postulaciones pendientes pasan a «No seleccionado».`);
+      notificar(
+        accion === 'renovar' ? `«${vacante.titulo}» se renovó 30 días más`
+          : accion === 'republicar' ? `«${vacante.titulo}» volvió a publicarse por 30 días`
+            : `«${vacante.titulo}» se cerró. Las postulaciones pendientes pasan a «No seleccionado».`
+      );
     } catch (error) {
       notificar(mensajeDeError(error));
     } finally {
@@ -52,11 +56,23 @@ export default function VigenciaVacantes({ vacantes, total, puedeGestionar }: { 
           </p>
           {puedeGestionar && <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="boton-secundario !min-h-8 !px-2 !text-xs" disabled={ocupada !== null} onClick={() => void ejecutar(v, 'renovar')}><RefreshCw size={13} /> {ocupada === v.identificador ? 'Renovando…' : 'Renovar 30 días'}</button>
-            <button type="button" className="boton-discreto !min-h-8 !px-2 !text-xs text-red-700 dark:text-red-300" disabled={ocupada !== null} onClick={() => establecerPorCerrar(v)}><XCircle size={13} /> Cerrar</button>
+            <button type="button" className="boton-discreto !min-h-8 !px-2 !text-xs text-red-700 dark:text-red-300" disabled={ocupada !== null} onClick={() => establecerPorCerrar(v)}><XCircle size={13} /> Cerrar vacante</button>
           </div>}
         </li>;
       })}
     </ul>}
+    {cerradas.length > 0 && <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+      <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Cerradas o vencidas ({cerradas.length})</p>
+      <ul className="mt-3 space-y-3">
+        {cerradas.map(v => <li key={v.identificador} className="min-w-0 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
+          <p className="break-words text-sm font-bold">{v.titulo}</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Cerrada{v.fechaVencimiento ? ` · Venció el ${fecha(v.fechaVencimiento)}` : ''}</p>
+          {puedeGestionar && <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="boton-secundario !min-h-8 !px-2.5 !text-xs" disabled={ocupada !== null} onClick={() => void ejecutar(v, 'republicar')}><RefreshCw size={13} /> {ocupada === v.identificador ? 'Publicando…' : 'Volver a publicar'}</button>
+          </div>}
+        </li>)}
+      </ul>
+    </div>}
     {porCerrar && <VentanaModal titulo="Cerrar vacante" narrow onClose={() => establecerPorCerrar(null)}>
       <div className="space-y-4 text-sm leading-6">
         <p>¿Cerrar <strong>«{porCerrar.titulo}»</strong>? Dejará de aparecer en la búsqueda y las postulaciones que sigan pendientes pasarán a <strong>No seleccionado</strong>; a cada candidato le llegará el aviso.</p>

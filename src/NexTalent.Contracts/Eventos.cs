@@ -16,6 +16,15 @@ public sealed record EmpresaVerificada(
     long Version,
     string? Motivo = null);
 
+/// <summary>Identidad actualiza datos publicos de una empresa (razon social o sitio web).</summary>
+public sealed record EmpresaActualizada(
+    Guid EventoId,
+    DateTimeOffset OcurridoEn,
+    Guid EmpresaId,
+    string Nombre,
+    string? SitioWeb,
+    bool Verificada);
+
 /// <summary>Nivel: ver <see cref="Niveles"/>.</summary>
 public sealed record HabilidadDePerfil(Guid HabilidadId, string Nivel);
 

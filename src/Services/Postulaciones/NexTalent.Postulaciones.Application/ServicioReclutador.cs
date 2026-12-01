@@ -2,6 +2,8 @@ using NexTalent.Postulaciones.Domain;
 
 namespace NexTalent.Postulaciones.Application;
 
+public sealed record HabilidadDeclaradaCandidato(Guid HabilidadId, NivelHabilidad Nivel);
+
 /// <summary>
 /// Cumplidas y faltantes usan la copia actual del perfil; el porcentaje es la instantanea al postularse.
 /// Historial: todas las etapas en orden, para que el reclutador vea la secuencia completa (HU-06.02).
@@ -16,7 +18,9 @@ public sealed record CandidatoDeVacante(
     IReadOnlyList<Guid> HabilidadesFaltantes,
     DateTimeOffset CreadaEn,
     DateTimeOffset EtapaActualizadaEn,
-    IReadOnlyList<EtapaHistorial> Historial);
+    IReadOnlyList<EtapaHistorial> Historial,
+    IReadOnlyList<Guid>? HabilidadesVacanteCumplidas = null,
+    IReadOnlyList<HabilidadDeclaradaCandidato>? HabilidadesDeclaradas = null);
 
 /// <summary>HU-06.01 y HU-06.02.</summary>
 public sealed class ServicioReclutador(
@@ -98,10 +102,19 @@ public sealed class ServicioReclutador(
         var grupos = vacante.Habilidades
             .Where(h => h.Requerida)
             .ToLookup(h => niveles.TryGetValue(h.HabilidadId, out var n) && n >= h.Nivel, h => h.HabilidadId);
+        var vacanteCumplidas = vacante.Habilidades
+            .Where(h => niveles.TryGetValue(h.HabilidadId, out var n) && n >= h.Nivel)
+            .Select(h => h.HabilidadId)
+            .ToList();
+        var declaradas = niveles
+            .Select(kv => new HabilidadDeclaradaCandidato(kv.Key, kv.Value))
+            .ToList();
 
         return new CandidatoDeVacante(
             p.Id, p.Folio, p.CandidatoId, p.EstadoActual, p.CoincidenciaPct, [.. grupos[true]], [.. grupos[false]],
             p.CreadaEn, p.EtapaActualizadaEn,
-            [.. p.Historial.OrderBy(c => c.Secuencia).Select(c => new EtapaHistorial(c.EstadoAnterior, c.EstadoNuevo, c.Fecha))]);
+            [.. p.Historial.OrderBy(c => c.Secuencia).Select(c => new EtapaHistorial(c.EstadoAnterior, c.EstadoNuevo, c.Fecha))],
+            vacanteCumplidas,
+            declaradas);
     }
 }

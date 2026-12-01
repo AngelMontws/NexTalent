@@ -12,6 +12,7 @@ export type EstadoEmpresa = 'Pendiente' | 'Aprobada' | 'Rechazada';
 export interface MiEmpresa {
   empresaId: string; nombre: string; rfc: string; estado: EstadoEmpresa; verificada: boolean;
   reclutadorAprobado: boolean; motivo: string | null;
+  nombreContacto?: string | null; sitioWeb?: string | null;
 }
 
 export interface EmpresaEnCola {
@@ -44,6 +45,9 @@ export async function registrarEmpresa(datos: DatosRegistroEmpresa): Promise<{ s
 }
 
 export const miEmpresa = () => pedir<MiEmpresa>('/api/empresas/mia');
+
+export const actualizarMiEmpresa = (datos: { nombreContacto: string; nombreEmpresa: string; sitioWeb?: string | null }) =>
+  pedir<MiEmpresa>('/api/empresas/mia', { metodo: 'PUT', cuerpo: datos });
 
 /** Administrador: cola de verificación, de la más antigua a la más reciente. estado vacío = todas. */
 export const listarEmpresas = (estado: EstadoEmpresa | '') =>

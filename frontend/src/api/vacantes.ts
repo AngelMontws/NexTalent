@@ -17,6 +17,8 @@ interface DetalleServidor {
   salarioMin: number; salarioMax: number; tipoSalario: 'Bruto' | 'Neto'; modalidad: string; jornada: string; ubicacion: string;
   publicadaEn: string | null; expiraEn: string | null;
   habilidades: { habilidadId: string; nombre: string; nivel: string; esRequerida: boolean }[];
+  sitioWeb?: string | null;
+  estado?: string;
 }
 
 const MODALIDAD_A_PANTALLA: Record<string, ModalidadVacante> = { Presencial: 'Presencial', Hibrido: 'Híbrido', Remoto: 'Remoto' };
@@ -49,8 +51,15 @@ function desdeDetalle(d: DetalleServidor): Vacante {
     habilidades: d.habilidades.map(h => ({ nombre: h.nombre, nivel: NIVEL_A_PANTALLA[h.nivel] ?? 'Básico', deseable: !h.esRequerida })),
     descripcion: d.descripcion, responsabilidades: enLineas(d.actividades), prestaciones: enLineas(d.beneficios),
     indiceRespuesta: Math.round(d.indiceRespuestaPct), fechaCreacion: comoUtc(d.publicadaEn), fechaVencimiento: comoUtc(d.expiraEn),
-    activa: true
+    activa: (d.estado ?? 'Publicada') === 'Publicada',
+    sitioWeb: d.sitioWeb ?? undefined
   };
+}
+
+/** REC-01 y REC-19: todas las vacantes de la empresa del reclutador (activas, cerradas y caducadas). */
+export async function listarMisVacantes(): Promise<Vacante[]> {
+  const detalles = await pedir<DetalleServidor[]>('/api/vacantes/mias');
+  return detalles.map(desdeDetalle);
 }
 
 /**

@@ -278,6 +278,10 @@ public class ServiciosTests
         Assert.Equal([Habilidades[0]], lista[1].HabilidadesCumplidas);
         Assert.Equal([Habilidades[1]], lista[1].HabilidadesFaltantes);
         Assert.Equal(50m, lista[1].CoincidenciaPct);
+        // REC-09: HabilidadesVacanteCumplidas incluye también las deseables cumplidas (Habilidades[2]).
+        Assert.Contains(Habilidades[2], lista[0].HabilidadesVacanteCumplidas!);
+        // REC-03: HabilidadesDeclaradas conserva las 3 habilidades declaradas en el perfil del candidato.
+        Assert.Equal(3, lista[1].HabilidadesDeclaradas!.Count);
     }
 
     [Fact]

@@ -56,6 +56,7 @@ public static class DependencyInjection
     {
         x.AddEntityFrameworkOutbox<PostulacionesDbContext>(o =>
         {
+            o.QueryDelay = TimeSpan.FromSeconds(1);
             o.UseSqlServer();
             o.UseBusOutbox();
         });

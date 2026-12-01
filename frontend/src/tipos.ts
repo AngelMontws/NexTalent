@@ -70,6 +70,8 @@ export interface Postulacion {
   /** Porcentaje de coincidencia guardado al postularse (RN-03). */
   coincidencia?: number;
   habilidadesFaltantes?: string[];
+  /** Habilidades declaradas en el perfil del candidato con su nivel (REC-03). */
+  habilidadesDeclaradas?: string[];
 }
 /** Establece la estructura de datos de PerfilUsuario. */
 export interface PerfilUsuario {

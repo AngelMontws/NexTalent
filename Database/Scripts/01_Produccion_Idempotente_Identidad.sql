@@ -551,3 +551,24 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201200223_SitioWeb_Empresa'
+)
+BEGIN
+    ALTER TABLE [identidad].[empresa] ADD [sitio_web] nvarchar(300) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201200223_SitioWeb_Empresa'
+)
+BEGIN
+    INSERT INTO [identidad].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201200223_SitioWeb_Empresa', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

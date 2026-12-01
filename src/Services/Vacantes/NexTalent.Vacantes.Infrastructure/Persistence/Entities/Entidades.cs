@@ -8,6 +8,7 @@ public sealed class EmpresaResumen
 {
     public Guid EmpresaId { get; set; }
     public string Nombre { get; set; } = null!;
+    public string? SitioWeb { get; set; }
     public bool Verificada { get; set; }
     public decimal IndiceRespuestaPct { get; set; }
     public DateTime ActualizadoEn { get; set; }

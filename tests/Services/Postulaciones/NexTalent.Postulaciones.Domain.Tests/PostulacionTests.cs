@@ -5,15 +5,15 @@ public class PostulacionTests
     private static readonly Guid Reclutador = Guid.NewGuid();
     private static readonly DateTimeOffset Fecha = new(2026, 11, 25, 10, 0, 0, TimeSpan.FromHours(-6));
 
-    // Copia independiente de la matriz del documento, en el orden del enum.
-    // P = PerfilAbierto, A = Avance, D = Descarte, R = Reactivacion, - = no permitido.
+    // Copia independiente de la matriz de transiciones, en el orden del enum.
+    // P = PerfilAbierto, A = Avance/retroceso entre etapas activas, D = Descarte, R = Reactivacion, - = no permitido.
     private static readonly string[] Matriz =
     [
         "-PAAAD",
         "--AAAD",
-        "---AAD",
-        "----AD",
-        "-----D",
+        "-A-AAD",
+        "-AA-AD",
+        "-AAA-D",
         "-RRR--"
     ];
 

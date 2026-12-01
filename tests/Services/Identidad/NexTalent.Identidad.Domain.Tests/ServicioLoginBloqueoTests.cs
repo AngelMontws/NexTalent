@@ -28,7 +28,7 @@ public sealed class ServicioLoginBloqueoTests
         }
     }
 
-    private sealed class Bloqueo : IBloqueoCuentas
+    private sealed class Bloqueo(bool activaBloqueo = false) : IBloqueoCuentas
     {
         public int Reinicios;
         public int Fallos;
@@ -42,7 +42,7 @@ public sealed class ServicioLoginBloqueoTests
         public Task<bool> RegistrarFalloAsync(Guid usuarioId, string email, DateTime ahoraUtc, CancellationToken ct)
         {
             Fallos++;
-            return Task.FromResult(false);
+            return Task.FromResult(activaBloqueo);
         }
     }
 
@@ -152,5 +152,29 @@ public sealed class ServicioLoginBloqueoTests
 
         Assert.Null(emisor.Ultimo!.EmpresaId);
         Assert.Null(emisor.Ultimo.ReclutadorAprobado);
+    }
+
+    [Fact]
+    public async Task Autenticar_QuintoFallo_IndicaCuentaBloqueadaPor15Minutos()
+    {
+        var b = new Bloqueo(activaBloqueo: true);
+        var r = await Crear(Usuario(4), false, b).AutenticarAsync("a@b.mx", "mal", TestContext.Current.CancellationToken);
+
+        Assert.Null(r.AccessToken);
+        Assert.True(r.EstaBloqueada);
+        Assert.Equal(Ahora.AddMinutes(15), r.BloqueadoHasta);
+        Assert.Equal(1, b.Fallos);
+    }
+
+    [Fact]
+    public async Task Autenticar_MientrasSigueBloqueada_IndicaBloqueoHastaVencimiento()
+    {
+        var b = new Bloqueo();
+        var hasta = Ahora.UtcDateTime.AddMinutes(12);
+        var r = await Crear(Usuario(5, hasta), true, b).AutenticarAsync("a@b.mx", "ok", TestContext.Current.CancellationToken);
+
+        Assert.Null(r.AccessToken);
+        Assert.True(r.EstaBloqueada);
+        Assert.Equal(new DateTimeOffset(hasta, TimeSpan.Zero), r.BloqueadoHasta);
     }
 }

@@ -51,6 +51,14 @@ export default function VinculacionWhatsapp({ rol, celularInicial, alVincular }:
     return () => { vigente = false; };
   }, []);
 
+  // Si llega un cambio de etapa en tiempo real mientras la bandeja del simulador está abierta, se refresca sola.
+  useEffect(() => {
+    if (!SIMULADOR || bandeja === null) return;
+    const refrescar = () => { window.setTimeout(() => { void verBandeja(); }, 1500); };
+    window.addEventListener('nextalent:estatus-cambiado', refrescar);
+    return () => window.removeEventListener('nextalent:estatus-cambiado', refrescar);
+  }, [bandeja]);
+
   /** Pide el código. El servidor valida el número y el límite de reenvíos. */
   const pedirCodigo = async () => {
     establecerError(''); establecerMensaje(''); establecerCodigoSimulado('');

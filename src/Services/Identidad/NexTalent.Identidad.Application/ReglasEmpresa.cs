@@ -24,8 +24,31 @@ public static partial class ReglasEmpresa
     public const string Rechazada = "Rechazada";
 
     public const int NombreMaximo = 160;
+    public const int NombreContactoMaximo = 120;
+    public const int SitioWebMaximo = 300;
     public const int MotivoMinimo = 5;
     public const int MotivoMaximo = 500;
+
+    /// <summary>Valida el enlace https:// opcional de la empresa (REC-20). Devuelve null si es válido o vacío.</summary>
+    public static string? ValidarSitioWeb(string? sitioWeb)
+    {
+        var texto = sitioWeb?.Trim();
+        if (string.IsNullOrEmpty(texto))
+        {
+            return null;
+        }
+
+        if (texto.Length > SitioWebMaximo)
+        {
+            return $"La página web admite hasta {SitioWebMaximo} caracteres.";
+        }
+
+        return Uri.TryCreate(texto, UriKind.Absolute, out var uri)
+            && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            && uri.Host.Contains('.', StringComparison.Ordinal)
+            ? null
+            : "Escribe la página web completa de la empresa, empezando por https://";
+    }
 
     public static string NormalizarRfc(string? rfc) => (rfc ?? "").Trim().ToUpperInvariant().Replace(" ", "").Replace("-", "");
 
