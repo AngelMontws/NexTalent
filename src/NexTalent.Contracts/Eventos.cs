@@ -36,7 +36,8 @@ public sealed record PerfilHabilidadesActualizado(
     IReadOnlyList<HabilidadDePerfil> Habilidades,
     bool TieneNombre,
     bool TieneContacto,
-    long Version);
+    long Version,
+    bool EmailVerificado = true);
 
 /// <summary>
 /// Identidad publica el contacto de un usuario. Contiene datos personales:

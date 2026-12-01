@@ -29,6 +29,16 @@ public sealed class VerificacionCorreoTests
         Assert.Contains("http://x/verificar-correo?token=t", cuerpo);
         Assert.Contains("vence el 30/11/2026 a las 14:00", cuerpo);
     }
+
+    [Fact]
+    public void CorreoVerificado_IncluyeEnlaceYConfirmacion()
+    {
+        var cuerpo = CorreoVerificadoConsumidor.Cuerpo("https://nextalent.mx");
+
+        Assert.Contains("verificada", cuerpo);
+        Assert.Contains("postularte", cuerpo);
+        Assert.Contains("https://nextalent.mx", cuerpo);
+    }
 }
 
 /// <summary>HU-08.03: aviso al reclutador cuando el administrador modera su vacante.</summary>

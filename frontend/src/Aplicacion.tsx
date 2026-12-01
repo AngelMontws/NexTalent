@@ -48,7 +48,7 @@ const CargandoPagina = () => <p role="status" className="py-16 text-center text-
 
 /** Controla la navegación del sistema y muestra la pantalla correspondiente al rol. */
 export default function Aplicacion() {
-  const { sesion, entrar, salir, perfil, postulaciones, avisoTemporal, notificacionesReclutador, preferenciasReclutador, idCandidatoActual, empresaReclutador } = usarAplicacion();
+  const { sesion, entrar, salir, perfil, postulaciones, avisoTemporal, notificacionesReclutador, preferenciasReclutador, idCandidatoActual, empresaReclutador, recargarPerfil } = usarAplicacion();
   // El rol sale del token de Identidad: no se puede cambiar desde la pantalla.
   const rol: RolUsuario = sesion?.rol ?? 'candidato';
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
@@ -79,7 +79,7 @@ export default function Aplicacion() {
   const irAlInicio = () => navegar(INICIO_POR_ROL[rol]);
   const sinLeer = rol === 'candidato' ? postulaciones.filter(elemento => elemento.idCandidato === idCandidatoActual && elemento.estado === 'En revisión').length : notificacionesReclutador.filter(elemento => !elemento.leida).length;
   const navegacionActual = MENUS_POR_ROL[rol];
-  if (verificandoCorreo) return <Suspense fallback={<CargandoPagina />}><VerificacionCorreo alContinuar={() => { window.history.replaceState(null, '', '/'); establecerVerificandoCorreo(false); }} /></Suspense>;
+  if (verificandoCorreo) return <Suspense fallback={<CargandoPagina />}><VerificacionCorreo alContinuar={() => { window.history.replaceState(null, '', '/'); establecerVerificandoCorreo(false); void recargarPerfil(); }} /></Suspense>;
   if (!sesion) return <PantallaAutenticacion alAcceder={iniciarSesion} oscuro={oscuro} alCambiarModoOscuro={() => establecerOscuro(valor => !valor)} />;
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   const contador = (destino: Pagina) => destino === 'postulaciones' ? postulaciones.filter(elemento => elemento.idCandidato === idCandidatoActual).length

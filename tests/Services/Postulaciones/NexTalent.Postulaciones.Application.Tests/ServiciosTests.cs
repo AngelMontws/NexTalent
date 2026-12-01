@@ -112,6 +112,21 @@ public class ServiciosTests
         await Assert.ThrowsAsync<PerfilIncompletoException>(() => _candidatos.PostularAsync(nuevo, Vacante, Ct));
     }
 
+    [Fact]
+    public async Task Postular_CorreoNoVerificado_Falla()
+    {
+        _m.Candidatos[_candidato.Id] = new CandidatoLocal(
+            _candidato.Id,
+            true,
+            true,
+            [.. Habilidades.Select(h => new HabilidadCandidato(h, NivelHabilidad.Avanzado))],
+            EmailVerificado: false);
+
+        await Assert.ThrowsAsync<CorreoNoVerificadoException>(() => _candidatos.PostularAsync(_candidato, Vacante, Ct));
+
+        Assert.Empty(_m.Postulaciones);
+    }
+
     [Theory]
     [InlineData("reclutador")]
     [InlineData("Reclutador")]

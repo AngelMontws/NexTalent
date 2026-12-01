@@ -99,7 +99,8 @@ public sealed class ServicioVerificacionCorreo(
             return ResultadoVerificacionCorreo.Invalido;
         }
 
-        var ahoraUtc = reloj.GetUtcNow().UtcDateTime;
+        var ahora = reloj.GetUtcNow();
+        var ahoraUtc = ahora.UtcDateTime;
         var estado = ReglasVerificacionCorreo.Evaluar(registro.UsadoEn, registro.ExpiraEn, ahoraUtc);
         if (estado == EstadoTokenVerificacion.YaUsado)
         {
@@ -113,6 +114,16 @@ public sealed class ServicioVerificacionCorreo(
 
         registro.UsadoEn = ahoraUtc;
         registro.Usuario.EmailVerificado = true;
+
+        if (bus is not null)
+        {
+            await bus.Publish(new CorreoVerificado(
+                Guid.CreateVersion7(),
+                ahora,
+                registro.Usuario.Id,
+                registro.Usuario.Email), ct);
+        }
+
         await db.SaveChangesAsync(ct);
 
         return ResultadoVerificacionCorreo.Verificado;

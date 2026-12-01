@@ -56,7 +56,8 @@ public sealed record CandidatoLocal(
     Guid CandidatoId,
     bool TieneNombre,
     bool TieneContacto,
-    IReadOnlyCollection<HabilidadCandidato> Habilidades);
+    IReadOnlyCollection<HabilidadCandidato> Habilidades,
+    bool EmailVerificado = true);
 
 /// <summary>
 /// Avisos en tiempo real (HU-05.02, RNF-02). Los dispara el consumidor de los propios eventos, que la Outbox

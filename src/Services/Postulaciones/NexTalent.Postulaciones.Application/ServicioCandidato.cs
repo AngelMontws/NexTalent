@@ -59,6 +59,10 @@ public sealed class ServicioCandidato(
         {
             return new(ResultadoWhatsapp.YaPostulado, (await postulaciones.BuscarAsync(candidatoId, vacanteId, ct))?.Folio);
         }
+        catch (CorreoNoVerificadoException)
+        {
+            return new(ResultadoWhatsapp.PerfilIncompleto, null);
+        }
         catch (PerfilIncompletoException)
         {
             return new(ResultadoWhatsapp.PerfilIncompleto, null);
@@ -85,8 +89,18 @@ public sealed class ServicioCandidato(
             throw new VacanteNoAbiertaException();
         }
 
-        var candidato = await replicas.ObtenerCandidatoAsync(usuario.Id, ct)
-            ?? new CandidatoLocal(usuario.Id, false, false, []);
+        var candidato = await replicas.ObtenerCandidatoAsync(usuario.Id, ct);
+        if (candidato is null)
+        {
+            ExigirPerfilMinimo(new CandidatoLocal(usuario.Id, false, false, [], false));
+            throw new CorreoNoVerificadoException();
+        }
+
+        if (!candidato.EmailVerificado)
+        {
+            throw new CorreoNoVerificadoException();
+        }
+
         ExigirPerfilMinimo(candidato);
 
         var postulacion = Postulacion.Crear(

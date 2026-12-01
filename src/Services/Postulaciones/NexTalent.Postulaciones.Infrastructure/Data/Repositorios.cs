@@ -65,7 +65,7 @@ public sealed class Replicas(PostulacionesDbContext db) : IReplicas
             .Select(h => new HabilidadCandidato(h.HabilidadId, h.Nivel))
             .ToListAsync(ct);
 
-        return new CandidatoLocal(c.CandidatoId, c.TieneNombre, c.TieneContacto, habilidades);
+        return new CandidatoLocal(c.CandidatoId, c.TieneNombre, c.TieneContacto, habilidades, c.EmailVerificado);
     }
 }
 

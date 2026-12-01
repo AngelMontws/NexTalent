@@ -97,6 +97,8 @@ export interface PerfilUsuario {
   datosFotografia?: string;
   /** HU-02.02: tiene CV en PDF cargado en Identidad. */
   tieneCv?: boolean;
+  /** HU-01.01 c3: el candidato confirmó su correo electrónico (requisito para postularse). */
+  emailVerificado?: boolean;
 }
 /** Establece la estructura de datos de NotificacionReclutador. */
 export interface NotificacionReclutador {

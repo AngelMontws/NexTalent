@@ -184,6 +184,7 @@ public static class DependencyInjection
         x.AddConsumer<CuentaBloqueadaConsumidor>();
         x.AddConsumer<VacantePorVencerConsumidor>();
         x.AddConsumer<VerificacionCorreoConsumidor>();
+        x.AddConsumer<CorreoVerificadoConsumidor>();
         x.AddConsumer<VacanteModeradaConsumidor>();
     }
 

@@ -101,7 +101,8 @@ public sealed class ServicioPerfil(
             [.. datos.Habilidades.Select(h => new HabilidadDePerfil(h.HabilidadId, NombreNivel(h.Nivel)))],
             tieneNombre,
             tieneContacto,
-            candidato.VersionPerfil), ct);
+            candidato.VersionPerfil,
+            usuario.EmailVerificado), ct);
 
         try
         {
@@ -121,7 +122,7 @@ public sealed class ServicioPerfil(
             });
         }
 
-        return Mapear(candidato, true);
+        return Mapear(candidato, true, usuario.EmailVerificado);
     }
 
     public async Task<PerfilCandidatoDto> ObtenerAsync(Guid candidatoId, bool incluirSensibles, CancellationToken ct)
@@ -129,18 +130,23 @@ public sealed class ServicioPerfil(
         var candidato = await db.Candidatos.AsNoTracking().Include(c => c.Habilidades)
             .FirstOrDefaultAsync(c => c.UsuarioId == candidatoId, ct)
             ?? throw new PerfilNoEncontradoException();
+        var emailVerificado = await db.Usuarios.AsNoTracking()
+            .Where(u => u.Id == candidatoId)
+            .Select(u => u.EmailVerificado)
+            .FirstOrDefaultAsync(ct);
 
-        return Mapear(candidato, incluirSensibles);
+        return Mapear(candidato, incluirSensibles, emailVerificado);
     }
 
-    private static PerfilCandidatoDto Mapear(Candidato c, bool sensibles) => new(
+    private static PerfilCandidatoDto Mapear(Candidato c, bool sensibles, bool emailVerificado) => new(
         c.UsuarioId, c.Nombres, c.ApellidoPaterno, c.ApellidoMaterno, c.Edad, c.Ocupacion, c.Ubicacion,
         c.SalarioEsperado, c.ModalidadPreferida, c.CompletitudPct, c.VersionPerfil,
         [.. c.Habilidades.OrderBy(h => h.HabilidadId).Select(h => new HabilidadPerfilDto(h.HabilidadId, h.Nivel, NombreNivel(h.Nivel)))],
         sensibles
             ? new DatosSensiblesDto(c.Curp, c.Calle, c.NumeroExterior, c.Colonia, c.MunicipioAlcaldia, c.EstadoMx, c.CodigoPostal)
             : null,
-        c.CvPerfilUrl is not null);
+        c.CvPerfilUrl is not null,
+        emailVerificado);
 
     private static string NombreNivel(byte nivel) => nivel switch
     {

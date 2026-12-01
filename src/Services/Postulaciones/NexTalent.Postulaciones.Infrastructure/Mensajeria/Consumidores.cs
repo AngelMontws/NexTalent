@@ -103,8 +103,12 @@ public sealed class PerfilHabilidadesActualizadoConsumidor(PostulacionesDbContex
 
         if (candidato is null)
         {
-            candidato = new CandidatoReplica { CandidatoId = e.CandidatoId };
+            candidato = new CandidatoReplica { CandidatoId = e.CandidatoId, EmailVerificado = e.EmailVerificado };
             db.Candidatos.Add(candidato);
+        }
+        else
+        {
+            candidato.EmailVerificado |= e.EmailVerificado;
         }
 
         candidato.TieneNombre = e.TieneNombre;
@@ -120,6 +124,37 @@ public sealed class PerfilHabilidadesActualizadoConsumidor(PostulacionesDbContex
                 HabilidadId = g.Key,
                 Nivel = g.Max(h => VacantePublicadaConsumidor.Nivel(h.Nivel))
             }));
+
+        await db.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>Habilita al candidato para postularse cuando confirma su correo en Identidad.</summary>
+public sealed class CorreoVerificadoConsumidor(PostulacionesDbContext db)
+    : IConsumer<CorreoVerificado>
+{
+    public async Task Consume(ConsumeContext<CorreoVerificado> contexto)
+    {
+        var e = contexto.Message;
+        var ct = contexto.CancellationToken;
+        var candidato = await db.Candidatos.FirstOrDefaultAsync(c => c.CandidatoId == e.UsuarioId, ct);
+        if (candidato is null)
+        {
+            db.Candidatos.Add(new CandidatoReplica
+            {
+                CandidatoId = e.UsuarioId,
+                EmailVerificado = true,
+                VersionEvento = 0
+            });
+        }
+        else if (!candidato.EmailVerificado)
+        {
+            candidato.EmailVerificado = true;
+        }
+        else
+        {
+            return;
+        }
 
         await db.SaveChangesAsync(ct);
     }

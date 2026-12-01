@@ -47,7 +47,8 @@ public sealed record PerfilCandidatoDto(
     long Version,
     IReadOnlyList<HabilidadPerfilDto> Habilidades,
     DatosSensiblesDto? Sensibles,
-    bool TieneCv = false);
+    bool TieneCv = false,
+    bool EmailVerificado = true);
 
 public interface IServicioPerfil
 {

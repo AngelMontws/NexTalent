@@ -327,3 +327,24 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [postulaciones].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201232625_EmailVerificado_CandidatoReplica'
+)
+BEGIN
+    ALTER TABLE [postulaciones].[candidato_replica] ADD [email_verificado] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [postulaciones].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201232625_EmailVerificado_CandidatoReplica'
+)
+BEGIN
+    INSERT INTO [postulaciones].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201232625_EmailVerificado_CandidatoReplica', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

@@ -22,3 +22,13 @@ public sealed record VerificacionCorreoSolicitada(
     string Email,
     string Token,
     DateTimeOffset ExpiraEn);
+
+/// <summary>
+/// Identidad la publica cuando el usuario confirma su correo electronico.
+/// Postulaciones la usa para habilitar postulaciones y Notificaciones para enviar el correo de confirmacion.
+/// </summary>
+public sealed record CorreoVerificado(
+    Guid EventoId,
+    DateTimeOffset OcurridoEn,
+    Guid UsuarioId,
+    string Email);

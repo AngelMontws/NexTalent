@@ -143,6 +143,7 @@ public sealed class PostulacionesDbContext(DbContextOptions<PostulacionesDbConte
             e.Property(c => c.CandidatoId).HasColumnName("candidato_id").ValueGeneratedNever();
             e.Property(c => c.TieneNombre).HasColumnName("tiene_nombre");
             e.Property(c => c.TieneContacto).HasColumnName("tiene_contacto");
+            e.Property(c => c.EmailVerificado).HasColumnName("email_verificado").HasDefaultValue(false);
             e.Property(c => c.VersionEvento).HasColumnName("version_evento");
         });
 
@@ -206,6 +207,7 @@ public sealed class CandidatoReplica
     public Guid CandidatoId { get; set; }
     public bool TieneNombre { get; set; }
     public bool TieneContacto { get; set; }
+    public bool EmailVerificado { get; set; }
     public long VersionEvento { get; set; }
 }
 

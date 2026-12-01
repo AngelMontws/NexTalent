@@ -86,7 +86,7 @@ public static class PostulacionesDbInitializer
         var id = Candidatos[indice];
         db.Candidatos.Add(new CandidatoReplica
         {
-            CandidatoId = id, TieneNombre = true, TieneContacto = tieneContacto, VersionEvento = 1
+            CandidatoId = id, TieneNombre = true, TieneContacto = tieneContacto, EmailVerificado = true, VersionEvento = 1
         });
         for (var i = 0; i < niveles.Length; i++)
         {

@@ -369,6 +369,12 @@ namespace NexTalent.Postulaciones.Infrastructure.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("candidato_id");
 
+                    b.Property<bool>("EmailVerificado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("email_verificado");
+
                     b.Property<bool>("TieneContacto")
                         .HasColumnType("bit")
                         .HasColumnName("tiene_contacto");

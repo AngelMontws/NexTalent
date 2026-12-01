@@ -4,8 +4,10 @@
  * Los nombres propios están en español; React, HTML y Tailwind mantienen su sintaxis oficial.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Bell, BriefcaseBusiness, Check, CheckCircle2, Clock3, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, BriefcaseBusiness, Check, CheckCircle2, Clock3, MailWarning, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { calcularCoincidencia, estaDisponible, formatearSalario, validarEnlaceEmpresa } from '../datos';
+import { reenviarVerificacion } from '../api/autenticacion';
+import { mensajeDeError } from '../api/cliente';
 
 const NIVEL = { 'Básico': 1, 'Intermedio': 2, 'Avanzado': 3 } as const;
 import { usarAplicacion } from '../contexto/ContextoAplicacion';
@@ -79,7 +81,7 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
       <div className="mt-5 text-2xl font-extrabold tracking-tight">{formatearSalario(vacante.salarioMinimo)} – {formatearSalario(vacante.salarioMaximo)}</div>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">MXN mensuales · {vacante.tipoSalario.toLowerCase()}</p>
       <div className="mt-4 flex flex-wrap gap-2"><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><MapPin size={13} />{vacante.ubicacion}</span><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{vacante.modalidad}</span><span className="insignia bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{vacante.jornada}</span></div>
-      <button type="button" disabled={postulacionExistente} className="boton-principal mt-5 w-full" onClick={alPostular}>{postulacionExistente ? <><CheckCircle2 size={17} /> Ya te postulaste</> : <><BriefcaseBusiness size={17} /> Postularme ahora <ArrowRight size={16} /></>}</button>
+      <button type="button" disabled={postulacionExistente || perfil.emailVerificado === false} className="boton-principal mt-5 w-full" onClick={alPostular}>{postulacionExistente ? <><CheckCircle2 size={17} /> Ya te postulaste</> : perfil.emailVerificado === false ? <><MailWarning size={17} /> Verifica tu correo para postularte</> : <><BriefcaseBusiness size={17} /> Postularme ahora <ArrowRight size={16} /></>}</button>
       <p className="mt-2 text-center text-xs text-slate-400">Puedes subir tu CV en PDF al confirmar o desde «Mi cuenta»</p>
       <ReportarVacante idVacante={vacante.identificador} titulo={vacante.titulo} />
     </div>
@@ -95,7 +97,20 @@ function DetalleVacante({ vacante: vacante, alRegresar: alRegresar, alPostular: 
 
 /** Construye el buscador y abre el formulario de postulación. */
 export default function BusquedaCandidato({ alVerPostulaciones, similarA = null, alVerSimilares, alQuitarSimilares }: { alVerPostulaciones: () => void; similarA?: string | null; alVerSimilares?: (idVacante: string) => void; alQuitarSimilares?: () => void; }) {
-  const { vacantes: vacantes, perfil: perfil, postulaciones: postulaciones, postular: postular, recargarPerfil: recargarPerfil, idCandidatoActual: idCandidatoActual } = usarAplicacion();
+  const { vacantes: vacantes, perfil: perfil, postulaciones: postulaciones, postular: postular, recargarPerfil: recargarPerfil, idCandidatoActual: idCandidatoActual, notificar } = usarAplicacion();
+  const [reenviandoVerificacion, establecerReenviandoVerificacion] = useState(false);
+  const solicitarReenvio = async () => {
+    if (!perfil.correo) return;
+    establecerReenviandoVerificacion(true);
+    try {
+      await reenviarVerificacion(perfil.correo);
+      notificar('Te enviamos un nuevo enlace de verificación a tu correo.');
+    } catch (error) {
+      notificar(mensajeDeError(error));
+    } finally {
+      establecerReenviandoVerificacion(false);
+    }
+  };
   // Estado local: conserva este dato y actualiza la pantalla cuando cambia.
   const [termino, establecerTermino] = useState('');
   // HU-04.01: 300 ms después de dejar de escribir se consulta la búsqueda de texto completo del servidor.
@@ -141,6 +156,7 @@ export default function BusquedaCandidato({ alVerPostulaciones, similarA = null,
   // Vista: organiza los elementos que la persona puede consultar o utilizar.
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-4"><TituloPantalla sobretitulo="Explora oportunidades" titulo={`Hola, ${perfil.nombre.split(' ')[0]} 👋`} subtitulo="Encuentra empleos con salario visible, empresas verificadas y seguimiento real de tu postulación." /><div className="hidden items-center gap-2 rounded-xl bg-[#FEF9DF] px-4 py-3 text-sm text-[#745500] dark:bg-[#514324]/40 dark:text-[#F6F0B3] sm:flex"><Sparkles size={17} /><span><strong>{totalPostuladas}</strong> postulaciones en tu perfil</span></div></div>
+    {perfil.emailVerificado === false && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"><div className="flex items-start gap-2.5"><MailWarning size={19} className="mt-0.5 shrink-0" /><span><strong>Tu correo aún no está verificado.</strong> Revisa tu bandeja de entrada y abre el enlace de confirmación para poder postularte a vacantes.</span></div><button type="button" className="boton-secundario !min-h-9 !text-xs" disabled={reenviandoVerificacion} onClick={() => void solicitarReenvio()}>{reenviandoVerificacion ? 'Enviando…' : 'Reenviar correo'}</button></div>}
     {similarA && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6D9AE] bg-[#FEF9DF] p-4 text-sm text-[#4B380D] dark:border-[#594623] dark:bg-[#514324]/40 dark:text-[#F6F0B3]"><span>{activas.some(v => v.identificador === similarA) ? <><strong>Vacantes similares a {tituloOrigen ? `«${tituloOrigen}»` : 'la que viste'}.</strong> Ordenadas por lo que más coincide con tu perfil.</> : <><strong>{tituloOrigen ? `«${tituloOrigen}»` : 'Esa vacante'} ya no recibe postulaciones.</strong> Estas siguen abiertas, ordenadas por lo que más coincide con tu perfil.</>}</span><button type="button" className="boton-secundario !min-h-9 !text-xs" onClick={alQuitarSimilares}>Ver todas las vacantes</button></div>}
     <div className="relative"><Search size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" /><input aria-label="Buscar por puesto, empresa o habilidad" className="campo h-13 !rounded-2xl !pl-12 !pr-4 !text-sm shadow-suave" value={termino} onChange={evento => establecerTermino(evento.target.value)} placeholder="Puesto, empresa o habilidad…" /></div>
     <div className="md:grid md:grid-cols-[minmax(0,.94fr)_minmax(0,1.06fr)] md:items-start md:gap-4 2xl:grid-cols-[210px_minmax(0,.97fr)_minmax(0,1.03fr)] 2xl:gap-5">

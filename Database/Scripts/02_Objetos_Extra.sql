@@ -849,3 +849,16 @@ BEGIN
       AND [tiene_contacto] = 0;
 END;
 GO
+
+-- Sincronización idempotente de email_verificado desde identidad.usuario a postulaciones.candidato_replica.
+IF OBJECT_ID(N'[postulaciones].[candidato_replica]', N'U') IS NOT NULL
+   AND COL_LENGTH(N'postulaciones.candidato_replica', N'email_verificado') IS NOT NULL
+   AND OBJECT_ID(N'[identidad].[usuario]', N'U') IS NOT NULL
+BEGIN
+    UPDATE cr
+    SET cr.[email_verificado] = u.[email_verificado]
+    FROM [postulaciones].[candidato_replica] cr
+    INNER JOIN [identidad].[usuario] u ON u.[id] = cr.[candidato_id]
+    WHERE cr.[email_verificado] <> u.[email_verificado];
+END;
+GO

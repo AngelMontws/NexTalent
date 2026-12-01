@@ -72,6 +72,7 @@ public static class DependencyInjection
         x.AddConsumer<VacantePublicadaConsumidor>();
         x.AddConsumer<VacanteCerradaConsumidor>();
         x.AddConsumer<PerfilHabilidadesActualizadoConsumidor>();
+        x.AddConsumer<CorreoVerificadoConsumidor>();
         x.AddConsumer<AvisosTiempoRealConsumidor>();
         x.AddConsumer<IndiceRespuestaConsumidor>();
     }

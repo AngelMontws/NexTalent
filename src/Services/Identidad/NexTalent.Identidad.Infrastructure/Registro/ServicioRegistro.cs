@@ -116,7 +116,7 @@ public sealed class ServicioRegistro(
             if (rol == "Candidato")
             {
                 await bus.Publish(new PerfilHabilidadesActualizado(
-                    Guid.CreateVersion7(), ahora, usuario.Id, [], true, true, 1), ct);
+                    Guid.CreateVersion7(), ahora, usuario.Id, [], true, true, 1, usuario.EmailVerificado), ct);
             }
         }
 

@@ -12,7 +12,8 @@ public sealed class ManejoErrores(IProblemDetailsService problemas) : IException
     {
         var (estado, titulo) = error switch
         {
-            AccesoDenegadoException => (StatusCodes.Status403Forbidden, error.Message),
+            AccesoDenegadoException or CorreoNoVerificadoException
+                => (StatusCodes.Status403Forbidden, error.Message),
             NoEncontradaException => (StatusCodes.Status404NotFound, error.Message),
             YaPostuladoException or ConflictoConcurrenciaException or TransicionInvalidaException
                 or VacanteNoAbiertaException => (StatusCodes.Status409Conflict, error.Message),

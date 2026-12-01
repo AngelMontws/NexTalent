@@ -16,6 +16,8 @@ export interface PerfilServidor {
   habilidades: HabilidadPerfilServidor[];
   /** HU-02.02: ya subió su CV en PDF. */
   tieneCv?: boolean;
+  /** HU-01.01 c3: confirmó su correo electrónico. */
+  emailVerificado?: boolean;
   sensibles: {
     curp: string | null; calle: string | null; numeroExterior: string | null; colonia: string | null;
     municipioAlcaldia: string | null; estadoMx: string | null; codigoPostal: string | null;
@@ -37,7 +39,8 @@ export function aPantalla(p: PerfilServidor, nombreHabilidad: (id: string) => st
     curp: p.sensibles?.curp ?? '', calle: p.sensibles?.calle ?? '', numeroExterior: p.sensibles?.numeroExterior ?? '',
     colonia: p.sensibles?.colonia ?? '', municipio: p.sensibles?.municipioAlcaldia ?? '',
     entidadFederativa: p.sensibles?.estadoMx ?? '', codigoPostal: p.sensibles?.codigoPostal ?? '',
-    tieneCv: !!p.tieneCv
+    tieneCv: !!p.tieneCv,
+    emailVerificado: p.emailVerificado ?? true
   };
 }
 

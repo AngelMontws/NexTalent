@@ -7,6 +7,10 @@ public abstract class AplicacionException(string mensaje) : Exception(mensaje);
 public sealed class AccesoDenegadoException()
     : AplicacionException("No tienes permiso para esta accion.");
 
+/// <summary>403: el candidato aún no verifica su correo electrónico.</summary>
+public sealed class CorreoNoVerificadoException()
+    : AplicacionException("Debes verificar tu correo electrónico antes de postularte a una vacante.");
+
 /// <summary>404.</summary>
 public sealed class NoEncontradaException()
     : AplicacionException("No se encontro el recurso.");
