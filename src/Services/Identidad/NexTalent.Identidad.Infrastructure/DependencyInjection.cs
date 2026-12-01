@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddDbContext<IdentidadDbContext>(o => UsarSqlServer(o, connectionString));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IServicioPerfil, ServicioPerfil>();
+        services.AddScoped<AlmacenFotoPerfil>();
 
         // Login (#63). Se habia perdido al resolver el conflicto de #68.
         services.AddScoped<IUsuariosAutenticacion, UsuariosAutenticacionRepositorio>();

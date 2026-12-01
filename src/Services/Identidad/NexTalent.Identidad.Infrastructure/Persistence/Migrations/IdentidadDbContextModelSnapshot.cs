@@ -531,6 +531,38 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.FotoUsuario", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateTime>("ActualizadoEn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(0)")
+                        .HasColumnName("actualizado_en")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)")
+                        .HasColumnName("contenido");
+
+                    b.Property<string>("TipoContenido")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("tipo_contenido");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("foto_usuario", "identidad", t =>
+                        {
+                            t.HasCheckConstraint("CK_FotoUsuario_Tamano", "DATALENGTH([contenido]) BETWEEN 1 AND 102400");
+
+                            t.HasCheckConstraint("CK_FotoUsuario_Tipo", "[tipo_contenido] IN ('image/jpeg','image/png','image/webp')");
+                        });
+                });
+
             modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.Reclutador", b =>
                 {
                     b.Property<Guid>("UsuarioId")
@@ -806,6 +838,16 @@ namespace NexTalent.Identidad.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Candidato");
+                });
+
+            modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.FotoUsuario", b =>
+                {
+                    b.HasOne("NexTalent.Identidad.Infrastructure.Persistence.Entities.Usuario", null)
+                        .WithOne()
+                        .HasForeignKey("NexTalent.Identidad.Infrastructure.Persistence.Entities.FotoUsuario", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_FotoUsuario_Usuario");
                 });
 
             modelBuilder.Entity("NexTalent.Identidad.Infrastructure.Persistence.Entities.Reclutador", b =>

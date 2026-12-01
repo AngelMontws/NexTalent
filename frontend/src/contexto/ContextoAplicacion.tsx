@@ -7,6 +7,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as apiPerfil from '../api/perfil';
+import * as apiFoto from '../api/fotoPerfil';
 import * as apiEmpresas from '../api/empresas';
 import * as apiVacantes from '../api/vacantes';
 import { ErrorApi, mensajeDeError, registrarAlVencerSesion } from '../api/cliente';
@@ -55,6 +56,8 @@ interface EstadoAplicacion {
   marcarNotificacionLeida: (identificador: string) => void;
   avisoTemporal: string | null;
   notificar: (mensaje: string) => void;
+  /** Guarda (o quita, con '') la foto de perfil en Identidad. */
+  cambiarFoto: (datos: string) => Promise<boolean>;
 }
 const ContextoAplicacion = createContext<EstadoAplicacion | null>(null);
 
@@ -85,6 +88,8 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   const [reclutadoresLocales, establecerReclutadoresLocales] = useState<Record<string, Partial<PreferenciasReclutador>>>(() => leerJson(CLAVE_RECLUTADORES, {}));
   const [notificacionesReclutador, establecerNotificacionesReclutador] = useState<NotificacionReclutador[]>([]);
   const [avisoTemporal, establecerAvisoTemporal] = useState<string | null>(null);
+  /** Foto de perfil guardada en Identidad (data URL, '' si no tiene). */
+  const [fotoPerfil, establecerFotoPerfil] = useState('');
 
   const catalogoHabilidades = useMemo(() => habilidades.map(h => h.nombre), [habilidades]);
   const categoriasHabilidades = useMemo(() => [...new Set(habilidades.map(h => h.categoria))].sort((a, b) => a.localeCompare(b, 'es')), [habilidades]);
@@ -105,9 +110,31 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
     identificador: idCandidatoActual, correo: sesion?.correo ?? '', celular: '', ubicacion: '', titulo: '',
     habilidades: [], aceptaWhatsapp: false, nombre: sesion ? nombreDesdeCorreo(sesion.correo) : '',
     ...(perfilesLocales[idCandidatoActual] ?? {}),
-    ...(perfilServidor ? apiPerfil.aPantalla(perfilServidor, apiVacantes.nombreDeHabilidad) : {})
+    ...(perfilServidor ? apiPerfil.aPantalla(perfilServidor, apiVacantes.nombreDeHabilidad) : {}),
+    datosFotografia: fotoPerfil
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [sesion, idCandidatoActual, perfilesLocales, perfilServidor, habilidades]);
+  }), [sesion, idCandidatoActual, perfilesLocales, perfilServidor, habilidades, fotoPerfil]);
+
+  /** La foto vive en Identidad: se pide al iniciar sesión (candidato o reclutador). */
+  useEffect(() => {
+    establecerFotoPerfil('');
+    if (sesion?.rol !== 'candidato' && sesion?.rol !== 'reclutador') return;
+    let vigente = true;
+    apiFoto.obtenerFoto().then(datos => { if (vigente) establecerFotoPerfil(datos); }).catch(() => { /* Sin foto. */ });
+    return () => { vigente = false; };
+  }, [sesion]);
+
+  const cambiarFoto = useCallback(async (datos: string): Promise<boolean> => {
+    try {
+      if (datos) establecerFotoPerfil(await apiFoto.guardarFoto(datos));
+      else { await apiFoto.quitarFoto(); establecerFotoPerfil(''); }
+      notificar(datos ? 'Foto de perfil guardada' : 'Foto de perfil eliminada');
+      return true;
+    } catch (error) {
+      notificar(mensajeDeError(error));
+      return false;
+    }
+  }, [notificar]);
 
   const entrar = useCallback((nueva: Sesion) => { guardarSesion(nueva); establecerSesion(nueva); }, []);
   const salir = useCallback(() => {
@@ -365,8 +392,9 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
       nombreContacto: empresaReclutador.nombreContacto || (sesion ? nombreDesdeCorreo(sesion.correo) : ''),
       empresa: empresaReclutador.nombre,
       sitioWeb: empresaReclutador.sitioWeb ?? ''
-    } : {})
-  }), [sesion, idCandidatoActual, empresaActual, empresaReclutador, reclutadoresLocales]);
+    } : {}),
+    datosFotografia: fotoPerfil
+  }), [sesion, idCandidatoActual, empresaActual, empresaReclutador, reclutadoresLocales, fotoPerfil]);
 
   const actualizarPreferenciasReclutador = useCallback(async (siguiente: Partial<PreferenciasReclutador>): Promise<boolean> => {
     if (idCandidatoActual) {
@@ -414,10 +442,10 @@ export function ProveedorAplicacion({ children }: { children: ReactNode; }) {
   const valor = useMemo<EstadoAplicacion>(() => ({
     sesion, entrar, salir, vacantes, vacantesReclutador, catalogoHabilidades, categoriasHabilidades, recargarCatalogo: recargarVacantes, recargarPerfil, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual, empresaReclutador,
     postular, publicar, moverPostulaciones, abrirPerfilCandidato, actualizarPerfil, guardarPerfil,
-    preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar
+    preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar, cambiarFoto
   }), [sesion, entrar, salir, vacantes, vacantesReclutador, catalogoHabilidades, categoriasHabilidades, recargarVacantes, recargarPerfil, postulaciones, cargandoPostulaciones, perfil, idCandidatoActual, idEmpresaActual, empresaReclutador,
     postular, publicar, moverPostulaciones, abrirPerfilCandidato, actualizarPerfil, guardarPerfil,
-    preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar]);
+    preferenciasReclutador, actualizarPreferenciasReclutador, notificacionesReclutador, marcarNotificacionesLeidas, marcarNotificacionLeida, avisoTemporal, notificar, cambiarFoto]);
   return <ContextoAplicacion.Provider value={valor}>{children}</ContextoAplicacion.Provider>;
 }
 /** Permite que un componente consulte los datos globales. */

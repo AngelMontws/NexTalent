@@ -38,33 +38,67 @@ jobs:
               exit 1
             fi
 
-            echo ">>> 2. Verificando migraciones SQL idempotentes en Azure SQL (si sqlcmd está disponible)..."
+            echo ">>> 2. Aplicando y verificando migraciones SQL idempotentes en Azure SQL..."
             set -a
-            source .env
+            # shellcheck disable=SC1090
+            source <(tr -d '\r' < .env)
             set +a
+
+            if [ -z "${AZURE_SQL_SERVER:-}" ] || [ -z "${AZURE_SQL_DATABASE:-}" ] || [ -z "${AZURE_SQL_USER:-}" ] || [ -z "${AZURE_SQL_PASSWORD:-}" ]; then
+              echo "ERROR: Faltan variables AZURE_SQL_* en /opt/nextalent/.env."
+              exit 1
+            fi
 
             SQLCMD_BIN=""
             if command -v sqlcmd >/dev/null 2>&1; then
               SQLCMD_BIN="sqlcmd"
             elif [ -x /opt/mssql-tools18/bin/sqlcmd ]; then
               SQLCMD_BIN="/opt/mssql-tools18/bin/sqlcmd"
+            elif [ -x /opt/mssql-tools/bin/sqlcmd ]; then
+              SQLCMD_BIN="/opt/mssql-tools/bin/sqlcmd"
             fi
 
-            if [ -n "$SQLCMD_BIN" ] && [ -n "${AZURE_SQL_SERVER:-}" ] && [ -n "${AZURE_SQL_DATABASE:-}" ] && [ -n "${AZURE_SQL_USER:-}" ] && [ -n "${AZURE_SQL_PASSWORD:-}" ]; then
-              for script in \
-                Database/Scripts/00_Crear_Esquemas_Azure.sql \
-                Database/Scripts/01_Produccion_Idempotente_Identidad.sql \
-                Database/Scripts/01_Produccion_Idempotente_Vacantes.sql \
-                Database/Scripts/01_Produccion_Idempotente_Postulaciones.sql \
-                Database/Scripts/01_Produccion_Idempotente_Notificaciones.sql \
-                Database/Scripts/02_Objetos_Extra.sql
-              do
-                echo ">>> Aplicando $script ..."
-                "$SQLCMD_BIN" -S "$AZURE_SQL_SERVER" -d "$AZURE_SQL_DATABASE" -U "$AZURE_SQL_USER" -P "$AZURE_SQL_PASSWORD" -N -I -b -i "$script"
-              done
-            else
-              echo "Aviso: sqlcmd o variables AZURE_SQL_* no configuradas; se omite aplicación automática de scripts SQL."
-            fi
+            run_sqlcmd_file() {
+              local file="$1"
+              if [ -n "$SQLCMD_BIN" ]; then
+                "$SQLCMD_BIN" -S "$AZURE_SQL_SERVER" -d "$AZURE_SQL_DATABASE" -U "$AZURE_SQL_USER" -P "$AZURE_SQL_PASSWORD" -N -I -b -i "$file"
+              else
+                docker run --rm -v "$PWD/Database/Scripts:/scripts:ro" mcr.microsoft.com/mssql-tools \
+                  /opt/mssql-tools/bin/sqlcmd -S "$AZURE_SQL_SERVER" -d "$AZURE_SQL_DATABASE" -U "$AZURE_SQL_USER" -P "$AZURE_SQL_PASSWORD" -N -I -b -i "/scripts/$(basename "$file")"
+              fi
+            }
+
+            run_sqlcmd_query() {
+              local query="$1"
+              if [ -n "$SQLCMD_BIN" ]; then
+                "$SQLCMD_BIN" -S "$AZURE_SQL_SERVER" -d "$AZURE_SQL_DATABASE" -U "$AZURE_SQL_USER" -P "$AZURE_SQL_PASSWORD" -N -I -b -W -Q "$query"
+              else
+                docker run --rm mcr.microsoft.com/mssql-tools \
+                  /opt/mssql-tools/bin/sqlcmd -S "$AZURE_SQL_SERVER" -d "$AZURE_SQL_DATABASE" -U "$AZURE_SQL_USER" -P "$AZURE_SQL_PASSWORD" -N -I -b -W -Q "$query"
+              fi
+            }
+
+            for script in \
+              Database/Scripts/00_Crear_Esquemas_Azure.sql \
+              Database/Scripts/01_Produccion_Idempotente_Identidad.sql \
+              Database/Scripts/01_Produccion_Idempotente_Vacantes.sql \
+              Database/Scripts/01_Produccion_Idempotente_Postulaciones.sql \
+              Database/Scripts/01_Produccion_Idempotente_Notificaciones.sql \
+              Database/Scripts/02_Objetos_Extra.sql
+            do
+              echo ">>> Aplicando $script ..."
+              run_sqlcmd_file "$script"
+            done
+
+            echo ">>> Verificando migraciones aplicadas en Azure SQL..."
+            run_sqlcmd_query "SET NOCOUNT ON;
+              IF OBJECT_ID(N'[identidad].[foto_usuario]', N'U') IS NULL THROW 50001, 'Falta tabla identidad.foto_usuario', 1;
+              IF COL_LENGTH(N'identidad.empresa', N'sitio_web') IS NULL THROW 50002, 'Falta columna identidad.empresa.sitio_web', 1;
+              IF COL_LENGTH(N'vacantes.empresa_resumen', N'sitio_web') IS NULL THROW 50003, 'Falta columna vacantes.empresa_resumen.sitio_web', 1;
+              SELECT 'identidad' AS Esquema, MigrationId FROM [identidad].[__EFMigrationsHistory]
+              UNION ALL
+              SELECT 'vacantes', MigrationId FROM [vacantes].[__EFMigrationsHistory]
+              ORDER BY Esquema, MigrationId;"
 
             echo ">>> 3. Reconstruyendo y reiniciando servicios con Docker Compose..."
             docker compose -f docker-compose.azure.yml up -d --build --remove-orphans

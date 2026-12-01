@@ -572,3 +572,33 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201223450_FotoUsuario_Identidad'
+)
+BEGIN
+    CREATE TABLE [identidad].[foto_usuario] (
+        [usuario_id] uniqueidentifier NOT NULL,
+        [contenido] varbinary(max) NOT NULL,
+        [tipo_contenido] varchar(20) NOT NULL,
+        [actualizado_en] datetime2(0) NOT NULL DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT [PK_foto_usuario] PRIMARY KEY ([usuario_id]),
+        CONSTRAINT [CK_FotoUsuario_Tamano] CHECK (DATALENGTH([contenido]) BETWEEN 1 AND 102400),
+        CONSTRAINT [CK_FotoUsuario_Tipo] CHECK ([tipo_contenido] IN ('image/jpeg','image/png','image/webp')),
+        CONSTRAINT [FK_FotoUsuario_Usuario] FOREIGN KEY ([usuario_id]) REFERENCES [identidad].[usuario] ([id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [identidad].[__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261201223450_FotoUsuario_Identidad'
+)
+BEGIN
+    INSERT INTO [identidad].[__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261201223450_FotoUsuario_Identidad', N'10.0.15');
+END;
+
+COMMIT;
+GO
+

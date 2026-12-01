@@ -71,10 +71,11 @@ JOIN sys.tables tr ON fk.referenced_object_id = tr.object_id
 WHERE tp.schema_id <> tr.schema_id;
 
 SELECT
-    OBJECT_ID(N'[vacantes].[sp_BuscarVacantes]', N'P') IS NOT NULL AS SpBuscarOk,
-    OBJECT_ID(N'[vacantes].[sp_ContarFiltrosVacantes]', N'P') IS NOT NULL AS SpContarFiltrosOk,
-    OBJECT_ID(N'[postulaciones].[vw_IndiceRespuestaEmpresa]', N'V') IS NOT NULL AS VistaIndiceRespuestaOk,
-    OBJECT_ID(N'[postulaciones].[TR_HistorialEstado_Inmutable]', N'TR') IS NOT NULL AS TriggerHistorialOk;
+    CASE WHEN OBJECT_ID(N'[identidad].[foto_usuario]', N'U') IS NOT NULL THEN 1 ELSE 0 END AS TablaFotoUsuarioOk,
+    CASE WHEN OBJECT_ID(N'[vacantes].[sp_BuscarVacantes]', N'P') IS NOT NULL THEN 1 ELSE 0 END AS SpBuscarOk,
+    CASE WHEN OBJECT_ID(N'[vacantes].[sp_ContarFiltrosVacantes]', N'P') IS NOT NULL THEN 1 ELSE 0 END AS SpContarFiltrosOk,
+    CASE WHEN OBJECT_ID(N'[postulaciones].[vw_IndiceRespuestaEmpresa]', N'V') IS NOT NULL THEN 1 ELSE 0 END AS VistaIndiceRespuestaOk,
+    CASE WHEN OBJECT_ID(N'[postulaciones].[TR_HistorialEstado_Inmutable]', N'TR') IS NOT NULL THEN 1 ELSE 0 END AS TriggerHistorialOk;
 "@
 
 & sqlcmd @argsComunes -W -Q $verificacion

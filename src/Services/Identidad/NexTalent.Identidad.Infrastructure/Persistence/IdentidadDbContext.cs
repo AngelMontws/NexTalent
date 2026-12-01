@@ -37,5 +37,6 @@ public sealed class IdentidadDbContext(DbContextOptions<IdentidadDbContext> opti
         modelBuilder.ApplyConfiguration(new ReclutadorConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
         modelBuilder.ApplyConfiguration(new TokenVerificacionCorreoConfiguration());
+        modelBuilder.ApplyConfiguration(new FotoUsuarioConfiguration());
     }
 }
